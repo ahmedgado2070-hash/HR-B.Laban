@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مركز أدوات الحضور والانصراف</title>
+<style>
+:root{--navy:#10243e;--blue:#1769aa;--cyan:#20a4b8;--bg:#f3f6fb;--text:#1c2b3a;--muted:#718096;--line:#e5ebf2}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.app{min-height:100vh;display:flex}.sidebar{width:275px;background:linear-gradient(180deg,#10243e,#173d60);color:#fff;padding:24px 16px;display:flex;flex-direction:column;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 26px;border-bottom:1px solid #ffffff22}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#20a4b8,#1769aa);display:grid;place-items:center;font-size:23px;font-weight:bold}
+.brand h1{font-size:17px;margin:0 0 5px}.brand small{color:#b9cadd;font-size:11px}
+.nav-title{font-size:11px;color:#9eb4ca;margin:25px 10px 10px}
+.nav{display:flex;flex-direction:column;gap:8px}
+.nav button{border:0;background:transparent;color:#d8e4ef;text-align:right;padding:14px 13px;border-radius:11px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.2s}
+.nav button:hover{background:#ffffff12;color:white}.nav button.active{background:#ffffff1c;color:#fff;box-shadow:inset -3px 0 #35c0ce}
+.nav .ico{width:28px;height:28px;display:grid;place-items:center;background:#ffffff14;border-radius:8px;font-size:16px}
+.side-foot{margin-top:auto;color:#9eb4ca;font-size:11px;line-height:1.8;padding:16px 8px 0;border-top:1px solid #ffffff22}
+.main{min-width:0;flex:1;display:flex;flex-direction:column}
+.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;gap:15px}
+.topbar h2{font-size:17px;margin:0}.topbar p{font-size:11px;color:var(--muted);margin:6px 0 0}
+.status{font-size:11px;color:#16734b;background:#e9f8f0;padding:9px 13px;border-radius:30px}
+.content{padding:25px;flex:1;min-height:0;display:flex;flex-direction:column}
+.home{max-width:1150px;width:100%;margin:0 auto}
+.welcome{background:linear-gradient(115deg,#153b60,#1769aa 65%,#20a4b8);color:#fff;border-radius:18px;padding:28px 30px;margin-bottom:22px;position:relative;overflow:hidden}
+.welcome:after{content:"";position:absolute;width:210px;height:210px;border:35px solid #ffffff12;border-radius:50%;left:35px;top:-95px}
+.welcome h2{font-size:22px;margin:0 0 10px}.welcome p{font-size:13px;color:#e0edf8;line-height:1.9;margin:0;max-width:700px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:21px;box-shadow:0 5px 18px #17334d08;display:flex;flex-direction:column;min-height:220px}
+.card-icon{width:46px;height:46px;border-radius:13px;background:#eaf4fc;color:#1769aa;display:grid;place-items:center;font-size:22px;margin-bottom:15px}
+.card h3{font-size:15px;margin:0 0 9px}.card p{font-size:12px;line-height:1.8;color:var(--muted);margin:0 0 18px;flex:1}
+.open{border:0;border-radius:9px;background:#1769aa;color:white;padding:11px 15px;font:inherit;font-size:12px;cursor:pointer}.open:hover{background:#10568f}
+.workspace{display:none;flex:1;min-height:0;background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 5px 20px #17334d08}
+.workspace iframe{width:100%;height:100%;border:0;background:#fff}
+.workspace-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);font-size:12px}
+.workspace-head button{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}
+@media(max-width:900px){.sidebar{width:225px}.cards{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.app{display:block}.sidebar{width:100%;padding:13px}.brand{padding:3px 5px 12px}.nav-title,.side-foot{display:none}.nav{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;gap:5px}.nav button{padding:9px 5px;justify-content:center;flex-direction:column;font-size:10px;gap:4px}.nav .ico{width:24px;height:24px}.topbar{height:62px;padding:0 15px}.content{padding:12px;min-height:65vh}.cards{grid-template-columns:1fr}.welcome{padding:22px}.status{display:none}.card{min-height:190px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="logo">ح</div><div><h1>مركز الحضور والانصراف</h1><small>منصة أدوات تحليل البصمات</small></div></div>
+  <div class="nav-title">القائمة الرئيسية</div>
+  <nav class="nav">
+    <button id="nav-home" class="active" onclick="showHome()"><span class="ico">⌂</span>الرئيسية</button>
+    <button id="nav-codes" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد')"><span class="ico">⌕</span>حسب الأكواد والشفت</button>
+    <button id="nav-shift" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت')"><span class="ico">◷</span>حسب الفرع والشفت</button>
+    <button id="nav-all" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً')"><span class="ico">▦</span>جميع الفروع تلقائياً</button>
+  </nav>
+  <div class="side-foot">نسخة تشغيل محلية<br>يمكن فتح الأدوات من القائمة دون مغادرة لوحة التحكم</div>
+</aside>
+<main class="main">
+  <header class="topbar"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSub">إدارة أدوات تحليل الحضور والانصراف</p></div><div class="status">● النظام جاهز للاستخدام</div></header>
+  <section class="content">
+    <div class="home" id="homeView">
+      <div class="welcome"><h2>مرحباً بك في مركز تحليل البصمات</h2><p>واجهة موحدة للوصول السريع إلى أدوات الحضور والانصراف. اختر الأداة المناسبة من البطاقات أو القائمة الجانبية، وستعمل داخل نفس لوحة التحكم.</p></div>
+      <div class="cards">
+        <article class="card"><div class="card-icon">⌕</div><h3>استخراج البصمات حسب الأكواد والشفت</h3><p>تحميل ملف الأكواد وملف الحضور، ثم استخراج حركات الموظفين وفق قواعد الشفت المحددة.</p><button class="open" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد')">فتح الأداة ←</button></article>
+        <article class="card"><div class="card-icon">◷</div><h3>تحليل البصمات حسب الفرع والشفت</h3><p>تحليل ملف البصمات واختيار الفرع ووقت بداية الشفت، مع تصدير النتائج إلى Excel.</p><button class="open" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت')">فتح الأداة ←</button></article>
+        <article class="card"><div class="card-icon">▦</div><h3>تحليل جميع الفروع تلقائياً</h3><p>قراءة بيانات الفروع من ملف البصمة وتجميع النتائج تلقائياً حسب الفرع والموظف والتاريخ.</p><button class="open" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً')">فتح الأداة ←</button></article>
+      </div>
+    </div>
+    <div class="workspace" id="workspace">
+      <div class="workspace-head"><span id="toolName">الأداة</span><button onclick="showHome()">العودة للرئيسية</button></div>
+      <iframe id="toolFrame" title="أداة تحليل الحضور"></iframe>
+    </div>
+  </section>
+</main>
+</div>
+<script>
+const navIds=['nav-home','nav-codes','nav-shift','nav-all'];
+function setActive(id){navIds.forEach(x=>document.getElementById(x).classList.toggle('active',x===id));}
+function showHome(){
+ document.getElementById('homeView').style.display='block';
+ document.getElementById('workspace').style.display='none';
+ document.getElementById('pageTitle').textContent='لوحة التحكم الرئيسية';
+ document.getElementById('pageSub').textContent='إدارة أدوات تحليل الحضور والانصراف';
+ setActive('nav-home');
+}
+function openTool(file,title){
+ document.getElementById('homeView').style.display='none';
+ document.getElementById('workspace').style.display='flex';
+ document.getElementById('toolFrame').src=file;
+ document.getElementById('toolName').textContent=title;
+ document.getElementById('pageTitle').textContent=title;
+ document.getElementById('pageSub').textContent='تعمل الأداة داخل لوحة التحكم';
+ const id=file==='attendance_codes.html'?'nav-codes':file==='shift_branch.html'?'nav-shift':'nav-all';
+ setActive(id);
+}
+</script>
+</body></html>

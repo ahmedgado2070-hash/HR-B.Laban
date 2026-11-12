@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحليل بصمات العاملين حسب الشفت</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script> 
+
+<script src="branches.js"></script> <!-- تحميل الفروع -->
+<style>
+body { font-family: 'Cairo', sans-serif; background: #f3f4f6; padding: 20px; text-align: center; }
+.container { background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 1200px; margin: auto; }
+input[type=file], input[type=time], button, select { margin: 10px; padding: 10px 15px; border-radius: 8px; border: 1px solid #ccc; }
+button { background: #2563eb; color: white; cursor: pointer; border: none; }
+button:hover { background: #1d4ed8; }
+table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+th { background: #2563eb; color: white; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2>📋  تحليل بصمات العاملين حسب الشفت تعمل علي ZKTeco</h2>
+  <h2>📋  تظيبط وقت الجهاز بالصيغة dd-mm-yyyy</h2>
+
+  <label>🏢 اختر اسم الفرع: </label>
+  <select id="branchSelect"></select>
+  <br>
+
+  <label>⏰ بداية الشفت: </label>
+  <input type="time" id="shiftStart" value="07:00">
+  <br>
+
+  <input type="file" id="excelFile" accept=".xlsx, .xls">
+  <button onclick="analyze()">تحليل البيانات</button>
+  <button onclick="exportExcel()">⬇️ تصدير البيانات إلى Excel</button>
+
+  <table id="resultTable">
+    <thead>
+      <tr>
+        <th>كود الموظف</th>
+        <th>الاسم</th>
+        <th>الفرع</th>
+        <th>التاريخ</th>
+        <th>دخول</th>
+        <th>خروج</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+let processedData = [];
+
+// تعبئة قائمة الفروع من ملف branches.js
+const branchSelect = document.getElementById("branchSelect");
+branchesList.forEach(branch => {
+  const opt = document.createElement("option");
+  opt.value = branch;
+  opt.textContent = branch;
+  branchSelect.appendChild(opt);
+});
+
+function parseDateTime(dateStr) {
+  const parts = dateStr.split(" ");
+  const dateParts = parts[0].split("/");
+  const timePart = parts[1];
+  const ampm = parts[2];
+  let hours = parseInt(timePart.split(":")[0], 10);
+  const minutes = parseInt(timePart.split(":")[1], 10);
+  if (ampm === "PM" && hours < 12) hours += 12;
+  if (ampm === "AM" && hours === 12) hours = 0;
+  return new Date(
+    parseInt(dateParts[2],10),
+    parseInt(dateParts[1],10)-1,
+    parseInt(dateParts[0],10),
+    hours, minutes
+  );
+}
+
+function formatDateDMY(dateObj) {
+  const d = new Date(dateObj);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function formatTime(dateObj) {
+  return new Date(dateObj).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+function analyze() {
+  const fileInput = document.getElementById("excelFile");
+  const shiftInput = document.getElementById("shiftStart");
+  const branchName = branchSelect.value;
+
+  if (!fileInput.files.length) { alert("يرجى اختيار ملف Excel أولاً"); return; }
+  if (!shiftInput.value) { alert("يرجى تحديد بداية الشفت"); return; }
+
+  const shiftHour = parseInt(shiftInput.value.split(':')[0]);
+  const shiftMinute = parseInt(shiftInput.value.split(':')[1]);
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const data = new Uint8Array(e.target.result);
+    const workbook = XLSX.read(data, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(sheet);
+    const records = {};
+
+    json.forEach(row => {
+      if (!row["Time"] || !row["AC-No."]) return;
+      const empId = row["AC-No."];
+      const name = row["Name"] || empId;
+      const dateTime = parseDateTime(row["Time"]);
+
+      // نحسب بداية الشفت ونهايته (نهاية اليوم التالي)
+      const shiftStart = new Date(dateTime);
+      shiftStart.setHours(shiftHour, shiftMinute, 0, 0);
+      const shiftEnd = new Date(shiftStart);
+      shiftEnd.setDate(shiftEnd.getDate() + 1);
+
+      // لو البصمة قبل بداية الشفت اعتبرها للشفت التالي
+      let dateKey;
+      if (dateTime < shiftStart) {
+        shiftStart.setDate(shiftStart.getDate() - 1);
+        shiftEnd.setDate(shiftEnd.getDate() - 1);
+      }
+      dateKey = formatDateDMY(shiftStart);
+
+      if (!records[empId]) records[empId] = {};
+      if (!records[empId][dateKey]) records[empId][dateKey] = { in: null, out: null, name };
+
+      // شرط أن تكون البصمة داخل فترة الشفت (من البداية حتى نهاية اليوم التالي)
+      if (dateTime >= shiftStart && dateTime <= shiftEnd) {
+        if (!records[empId][dateKey].in || dateTime < records[empId][dateKey].in) {
+          records[empId][dateKey].in = dateTime;
+        }
+        if (!records[empId][dateKey].out || dateTime > records[empId][dateKey].out) {
+          records[empId][dateKey].out = dateTime;
+        }
+      }
+    });
+
+    // لا تقل مدة العمل عن ساعة
+    Object.keys(records).forEach(empId => {
+      Object.keys(records[empId]).forEach(date => {
+        const rec = records[empId][date];
+        if (rec.in && rec.out) {
+          const diff = (rec.out - rec.in) / (1000 * 60 * 60);
+          if (diff < 1) rec.out = null;
+        }
+      });
+    });
+
+    // تجهيز المخرجات
+    let tempData = [];
+    Object.keys(records).forEach(empId => {
+      Object.keys(records[empId]).forEach(date => {
+        const { in: inTime, out: outTime, name } = records[empId][date];
+        if (!inTime && !outTime) return;
+        tempData.push({
+          empId,
+          name,
+          branch: branchName,
+          date,
+          inTime: inTime ? formatTime(inTime) : "",
+          outTime: outTime ? formatTime(outTime) : ""
+        });
+      });
+    });
+
+    // ترتيب حسب الكود ثم التاريخ
+    tempData.sort((a, b) => {
+      if (a.empId != b.empId) return a.empId - b.empId;
+      const d1 = a.date.split('/');
+      const d2 = b.date.split('/');
+      return new Date(d1[2], d1[1] - 1, d1[0]) - new Date(d2[2], d2[1] - 1, d2[0]);
+    });
+
+    // عرض النتائج
+    const tbody = document.querySelector("#resultTable tbody");
+    tbody.innerHTML = "";
+    tempData.forEach(row => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${row.empId}</td>
+        <td>${row.name}</td>
+        <td>${row.branch}</td>
+        <td>${row.date}</td>
+        <td>${row.inTime}</td>
+        <td>${row.outTime}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    processedData = tempData;
+  };
+  reader.readAsArrayBuffer(fileInput.files[0]);
+}
+
+function exportExcel() {
+  if (!processedData.length) { alert("لا توجد بيانات لتصديرها!"); return; }
+  const exportData = processedData.map(row => ({
+    "كود الموظف": row.empId,
+    "الاسم": row.name,
+    "الفرع": row.branch,
+    "التاريخ": row.date,
+    "دخول": row.inTime,
+    "خروج": row.outTime
+  }));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(exportData);
+  XLSX.utils.book_append_sheet(wb, ws, "تحليل الحضور");
+  XLSX.writeFile(wb, "تحليل_بصمات_العاملين.xlsx");
+}
+</script>
+</body>
+</html>
