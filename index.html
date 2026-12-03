@@ -36,60 +36,63 @@
 .workspace-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);font-size:12px}
 .workspace-head button{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}
 @media(max-width:900px){.sidebar{width:225px}.cards{grid-template-columns:1fr}}
-@media(max-width:650px){.app{display:block}.sidebar{width:100%;padding:13px}.brand{padding:3px 5px 12px}.nav-title,.side-foot{display:none}.nav{display:grid;grid-template-columns:repeat(5,1fr);margin-top:12px;gap:5px}.nav button{padding:9px 4px;justify-content:center;flex-direction:column;font-size:9px;gap:4px;text-align:center}.nav .ico{width:24px;height:24px}.topbar{height:62px;padding:0 15px}.content{padding:12px;min-height:65vh}.cards{grid-template-columns:1fr}.welcome{padding:22px}.status{display:none}.card{min-height:190px}}
+@media(max-width:650px){.app{display:block}.sidebar{width:100%;padding:13px}.brand{padding:3px 5px 12px}.nav-title,.side-foot{display:none}.nav{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;gap:5px}.nav button{padding:9px 4px;justify-content:center;flex-direction:column;font-size:9px;gap:4px;text-align:center}.nav .ico{width:24px;height:24px}.topbar{height:62px;padding:0 15px}.content{padding:12px;min-height:65vh}.cards{grid-template-columns:1fr}.welcome{padding:22px}.status{display:none}.card{min-height:190px}}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar">
-  <div class="brand"><div class="logo">ح</div><div><h1>مركز الحضور والانصراف</h1><small>منصة أدوات تحليل البصمات</small></div></div>
-  <div class="nav-title">القائمة الرئيسية</div>
-  <nav class="nav">
-    <button id="nav-home" class="active" onclick="showHome()"><span class="ico">⌂</span>الرئيسية</button>
-    <button id="nav-codes" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد','nav-codes')"><span class="ico">⌕</span>حسب الأكواد والشفت</button>
-    <button id="nav-shift" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت','nav-shift')"><span class="ico">◷</span>حسب الفرع والشفت</button>
-    <button id="nav-all" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً','nav-all')"><span class="ico">▦</span>جميع الفروع تلقائياً</button>
-    <button id="nav-compare" onclick="openTool('compare_excel.html','مقارنة ملفات Excel وتجميع الأكواد','nav-compare')"><span class="ico">⇄</span>مقارنة وتجميع الأكواد</button>
-  </nav>
-  <div class="side-foot">نسخة تشغيل محلية<br>احمد جادو01010545089</div>
+<div class="brand"><div class="logo">ح</div><div><h1>مركز الحضور والانصراف</h1><small>منصة أدوات تحليل البصمات</small></div></div>
+<div class="nav-title">القائمة الرئيسية</div>
+<nav class="nav">
+<button id="nav-home" class="active" onclick="showHome()"><span class="ico">⌂</span>الرئيسية</button>
+<button id="nav-codes" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد','nav-codes')"><span class="ico">⌕</span>حسب الأكواد والشفت</button>
+<button id="nav-shift" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت','nav-shift')"><span class="ico">◷</span>حسب الفرع والشفت</button>
+<button id="nav-all" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً','nav-all')"><span class="ico">▦</span>جميع الفروع تلقائياً</button>
+<button id="nav-compare" onclick="openTool('compare_excel.html','مقارنة ملفات Excel وتجميع الأكواد','nav-compare')"><span class="ico">⇄</span>مقارنة وتجميع الأكواد</button>
+<button id="nav-shifts4" onclick="openTool('attendance_shifts_no_delete_day1.html','نظام تحليل الحضور - الورديات الأربع','nav-shifts4')"><span class="ico">❖</span>نظام الورديات الأربع</button>
+</nav>
+<div class="side-foot">نسخة تشغيل محلية<br>احمد جادو01010545089</div>
 </aside>
 <main class="main">
-  <header class="topbar"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSub">إدارة أدوات تحليل الحضور والانصراف</p></div><div class="status">● النظام جاهز للاستخدام</div></header>
-  <section class="content">
-    <div class="home" id="homeView">
-      <div class="welcome"><h2>مرحباً بك في مركز تحليل البصمات</h2><p>واجهة موحدة للوصول السريع إلى أدوات الحضور والانصراف. اختر الأداة المناسبة من البطاقات أو القائمة الجانبية، وستعمل داخل نفس لوحة التحكم.</p></div>
-      <div class="cards">
-        <article class="card"><div class="card-icon">⌕</div><h3>استخراج البصمات حسب الأكواد والشفت</h3><p>تحميل ملف الأكواد وملف الحضور، ثم استخراج حركات الموظفين وفق قواعد الشفت المحددة.</p><button class="open" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد','nav-codes')">فتح الأداة ←</button></article>
-        <article class="card"><div class="card-icon">◷</div><h3>تحليل البصمات حسب الفرع والشفت</h3><p>تحليل ملف البصمات واختيار الفرع ووقت بداية الشفت، مع تصدير النتائج إلى Excel.</p><button class="open" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت','nav-shift')">فتح الأداة ←</button></article>
-        <article class="card"><div class="card-icon">▦</div><h3>تحليل جميع الفروع تلقائياً</h3><p>قراءة بيانات الفروع من ملف البصمة وتجميع النتائج تلقائياً حسب الفرع والموظف والتاريخ.</p><button class="open" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً','nav-all')">فتح الأداة ←</button></article>
-        <article class="card"><div class="card-icon">⇄</div><h3>مقارنة ملفات Excel وتجميع الأكواد</h3><p>مقارنة ملفين أو أكثر واستخراج الشيت النهائي لجميع الأكواد بدون فقد أي كود، مع دعم المقارنة بالكود والتاريخ.</p><button class="open" onclick="openTool('compare_excel.html','مقارنة ملفات Excel وتجميع الأكواد','nav-compare')">فتح الأداة ←</button></article>
-      </div>
-    </div>
-    <div class="workspace" id="workspace">
-      <div class="workspace-head"><span id="toolName">الأداة</span><button onclick="showHome()">العودة للرئيسية</button></div>
-      <iframe id="toolFrame" title="أداة تحليل الحضور"></iframe>
-    </div>
-  </section>
+<header class="topbar"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSub">إدارة أدوات تحليل الحضور والانصراف</p></div><div class="status">● النظام جاهز للاستخدام</div></header>
+<section class="content">
+<div class="home" id="homeView">
+<div class="welcome"><h2>مرحباً بك في مركز تحليل البصمات</h2><p>واجهة موحدة للوصول السريع إلى أدوات الحضور والانصراف. اختر الأداة المناسبة من البطاقات أو القائمة الجانبية، وستعمل داخل نفس لوحة التحكم.</p></div>
+<div class="cards">
+<article class="card"><div class="card-icon">⌕</div><h3>استخراج البصمات حسب الأكواد والشفت</h3><p>تحميل ملف الأكواد وملف الحضور، ثم استخراج حركات الموظفين وفق قواعد الشفت المحددة.</p><button class="open" onclick="openTool('attendance_codes.html','استخراج البصمات حسب الأكواد','nav-codes')">فتح الأداة ←</button></article>
+<article class="card"><div class="card-icon">◷</div><h3>تحليل البصمات حسب الفرع والشفت</h3><p>تحليل ملف البصمات واختيار الفرع ووقت بداية الشفت، مع تصدير النتائج إلى Excel.</p><button class="open" onclick="openTool('shift_branch.html','تحليل البصمات حسب الفرع والشفت','nav-shift')">فتح الأداة ←</button></article>
+<article class="card"><div class="card-icon">▦</div><h3>تحليل جميع الفروع تلقائياً</h3><p>قراءة بيانات الفروع من ملف البصمة وتجميع النتائج تلقائياً حسب الفرع والموظف والتاريخ.</p><button class="open" onclick="openTool('all_branches.html','تحليل جميع الفروع تلقائياً','nav-all')">فتح الأداة ←</button></article>
+<article class="card"><div class="card-icon">⇄</div><h3>مقارنة ملفات Excel وتجميع الأكواد</h3><p>مقارنة ملفين أو أكثر واستخراج الشيت النهائي لجميع الأكواد بدون فقد أي كود، مع دعم المقارنة بالكود والتاريخ.</p><button class="open" onclick="openTool('compare_excel.html','مقارنة ملفات Excel وتجميع الأكواد','nav-compare')">فتح الأداة ←</button></article>
+<article class="card"><div class="card-icon">❖</div><h3>نظام تحليل الحضور - الورديات الأربع</h3><p>تحليل شامل لجميع البصمات (صباحي ومسائي) عبر الورديات الأربع مع احتساب الإضافي والسماحيات والاحتفاظ باليوم الأول.</p><button class="open" onclick="openTool('attendance_shifts_no_delete_day1.html','نظام تحليل الحضور - الورديات الأربع','nav-shifts4')">فتح الأداة ←</button></article>
+</div>
+</div>
+<div class="workspace" id="workspace">
+<div class="workspace-head"><span id="toolName">الأداة</span><button onclick="showHome()">العودة للرئيسية</button></div>
+<iframe id="toolFrame" title="أداة تحليل الحضور"></iframe>
+</div>
+</section>
 </main>
 </div>
 <script>
-const navIds=['nav-home','nav-codes','nav-shift','nav-all','nav-compare'];
+const navIds=['nav-home','nav-codes','nav-shift','nav-all','nav-compare','nav-shifts4'];
 function setActive(id){navIds.forEach(x=>document.getElementById(x).classList.toggle('active',x===id));}
 function showHome(){
- document.getElementById('homeView').style.display='block';
- document.getElementById('workspace').style.display='none';
- document.getElementById('pageTitle').textContent='لوحة التحكم الرئيسية';
- document.getElementById('pageSub').textContent='إدارة أدوات تحليل الحضور والانصراف';
- setActive('nav-home');
+document.getElementById('homeView').style.display='block';
+document.getElementById('workspace').style.display='none';
+document.getElementById('pageTitle').textContent='لوحة التحكم الرئيسية';
+document.getElementById('pageSub').textContent='إدارة أدوات تحليل الحضور والانصراف';
+setActive('nav-home');
 }
 function openTool(file,title,navId){
- document.getElementById('homeView').style.display='none';
- document.getElementById('workspace').style.display='flex';
- document.getElementById('toolFrame').src=file;
- document.getElementById('toolName').textContent=title;
- document.getElementById('pageTitle').textContent=title;
- document.getElementById('pageSub').textContent='تعمل الأداة داخل لوحة التحكم';
- setActive(navId);
+document.getElementById('homeView').style.display='none';
+document.getElementById('workspace').style.display='flex';
+document.getElementById('toolFrame').src=file;
+document.getElementById('toolName').textContent=title;
+document.getElementById('pageTitle').textContent=title;
+document.getElementById('pageSub').textContent='تعمل الأداة داخل لوحة التحكم';
+setActive(navId);
 }
 </script>
-</body></html>
+</body>
+</html>
