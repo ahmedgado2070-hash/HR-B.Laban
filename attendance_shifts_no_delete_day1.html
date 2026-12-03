@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام تحليل الحضور والانصراف - الورديات الأربع</title>
+
+<script src="xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; background: #f1f5f9; padding: 15px; margin: 0; color: #1e293b; direction: rtl; }
+  .container { background: #fff; padding: 20px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); max-width: 1480px; margin: auto; }
+  h2 { margin-top: 0; color: #0f172a; text-align: center; font-size: 22px; }
+  .settings-bar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; background: #f8fafc; padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 15px; }
+  .settings-bar label { font-weight: bold; font-size: 13px; color: #334155; display: flex; align-items: center; gap: 6px; }
+  input[type="number"], input[type="time"], input[type="text"], select { padding: 7px 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-family: inherit; font-size: 13px; background: #fff; }
+  input[type="number"] { width: 70px; text-align: center; font-weight: bold; }
+  .shifts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 15px; }
+  .shift-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
+  .shift-card.active-first { border: 2px solid #2563eb; background: #eff6ff; }
+  .shift-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: bold; font-size: 14px; color: #1e40af; }
+  .shift-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-bottom: 15px; }
+  button { padding: 9px 18px; border-radius: 8px; border: none; font-family: inherit; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.2s; }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-success:hover { background: #15803d; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 12px; padding: 10px; background: #f8fafc; border-radius: 8px; }
+  #statusMsg { text-align: center; font-weight: bold; font-size: 13px; color: #0369a1; margin-bottom: 10px; }
+  .table-wrap { overflow-x: auto; max-height: 600px; border: 1px solid #e2e8f0; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid #e2e8f0; border-left: 1px solid #e2e8f0; padding: 8px 6px; text-align: center; white-space: nowrap; }
+  th { background: #1e3a8a; color: #fff; position: sticky; top: 0; z-index: 2; }
+  tr:nth-child(even) { background: #f8fafc; }
+  tr:hover { background: #eff6ff; }
+  .badge-morning { background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 12px; font-weight: bold; font-size: 12px; }
+  .badge-evening { background: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 12px; font-weight: bold; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2>📋 نظام تحليل الحضور والانصراف - شامل جميع البصمات</h2>
+
+  <div class="settings-bar">
+    <label>⏱️ ساعات العمل الأساسية:
+      <input type="number" id="standardHours" value="8" min="1" max="24" step="0.5">
+    </label>
+    <label>⏪ سماحية الدخول المبكر للوردية 1 (دقائق):
+      <input type="number" id="earlyTolerance" value="30" min="0" max="180">
+    </label>
+    <label>🌙 سماحية إضافي المسائي بعد بداية الوردية 1 (ساعات):
+      <input type="number" id="eveningOtExtend" value="5" min="0" max="12" step="0.5">
+    </label>
+  </div>
+
+  <div class="shifts-grid">
+    <div class="shift-card active-first">
+      <div class="shift-header">
+        <span><input type="checkbox" id="s1_en" checked> الوردية 1 (بداية اليوم)</span>
+        <select id="s1_type"><option value="صباحي" selected>صباحي</option><option value="مسائي">مسائي</option></select>
+      </div>
+      <div class="shift-row"><span>البداية:</span><input type="time" id="s1_start" value="07:00"></div>
+      <div class="shift-row"><span>النهاية:</span><input type="time" id="s1_end" value="15:00"></div>
+    </div>
+
+    <div class="shift-card">
+      <div class="shift-header">
+        <span><input type="checkbox" id="s2_en" checked> الوردية 2</span>
+        <select id="s2_type"><option value="صباحي">صباحي</option><option value="مسائي" selected>مسائي</option></select>
+      </div>
+      <div class="shift-row"><span>البداية:</span><input type="time" id="s2_start" value="15:00"></div>
+      <div class="shift-row"><span>النهاية:</span><input type="time" id="s2_end" value="23:00"></div>
+    </div>
+
+    <div class="shift-card">
+      <div class="shift-header">
+        <span><input type="checkbox" id="s3_en" checked> الوردية 3</span>
+        <select id="s3_type"><option value="صباحي">صباحي</option><option value="مسائي" selected>مسائي</option></select>
+      </div>
+      <div class="shift-row"><span>البداية:</span><input type="time" id="s3_start" value="23:00"></div>
+      <div class="shift-row"><span>النهاية:</span><input type="time" id="s3_end" value="07:00"></div>
+    </div>
+
+    <div class="shift-card">
+      <div class="shift-header">
+        <span><input type="checkbox" id="s4_en" checked> الوردية 4</span>
+        <select id="s4_type"><option value="صباحي">صباحي</option><option value="مسائي" selected>مسائي</option></select>
+      </div>
+      <div class="shift-row"><span>البداية:</span><input type="time" id="s4_start" value="00:10"></div>
+      <div class="shift-row"><span>النهاية:</span><input type="time" id="s4_end" value="08:00"></div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
+    <button class="btn-primary" onclick="handleAnalyze()">🔍 تحليل البيانات</button>
+    <button class="btn-success" onclick="exportExcel()">⬇️ تصدير إلى Excel</button>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="filterSearch" placeholder="بحث بالكود أو الاسم..." oninput="applyFilters()">
+    <select id="filterArea" onchange="applyFilters()"><option value="">كل المناطق (Area Name)</option></select>
+    <select id="filterDevice" onchange="applyFilters()"><option value="">كل الأجهزة (Device Name)</option></select>
+    <select id="filterType" onchange="applyFilters()">
+      <option value="">كل الورديات</option>
+      <option value="صباحي">صباحي فقط</option>
+      <option value="مسائي">مسائي فقط</option>
+    </select>
+  </div>
+
+  <div id="statusMsg"></div>
+
+  <div class="table-wrap">
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th>كود الموظف</th>
+          <th>الاسم</th>
+          <th>Area Name</th>
+          <th>Device Name</th>
+          <th>التاريخ</th>
+          <th>الوردية</th>
+          <th>النوع</th>
+          <th>دخول</th>
+          <th>خروج</th>
+          <th>إجمالي الساعات</th>
+          <th>الوقت الإضافي</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let allProcessedData = [];
+let filteredData = [];
+
+function ensureXLSX() {
+  return new Promise((resolve, reject) => {
+    if (typeof XLSX !== 'undefined') return resolve();
+    const cdns = [
+      'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+    ];
+    let idx = 0;
+    function tryNext() {
+      if (idx >= cdns.length) return reject(new Error('تعذر تحميل مكتبة Excel'));
+      const s = document.createElement('script');
+      s.src = cdns[idx++];
+      s.onload = () => resolve();
+      s.onerror = () => tryNext();
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+}
+
+function parseDateOnly(val, isMDY) {
+  if (!val) return null;
+  if (typeof val === 'number') {
+    const utcDays = Math.floor(val - 25569);
+    const d = new Date(utcDays * 86400 * 1000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+  }
+  const str = String(val).trim().split(/\s+/)[0].replace(/-/g, '/');
+  const p = str.split('/');
+  if (p.length !== 3) return null;
+  const a = parseInt(p[0], 10), b = parseInt(p[1], 10), c = parseInt(p[2], 10);
+  if (a > 1000) return { y: a, m: b, d: c };
+  const year = c < 100 ? c + 2000 : c;
+  return isMDY ? { y: year, m: a, d: b } : { y: year, m: b, d: a };
+}
+
+function parseTimeOnly(val) {
+  if (val === undefined || val === null || val === '') return null;
+  if (typeof val === 'number') {
+    const frac = val - Math.floor(val);
+    let secs = Math.round(frac * 86400);
+    const h = Math.floor(secs / 3600) % 24;
+    secs %= 3600;
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return { h, m, s };
+  }
+  const str = String(val).trim();
+  const timePart = str.includes(' ') && str.split(' ')[0].match(/[-/]/) ? str.split(/\s+/).slice(1).join(' ') : str;
+  const match = timePart.match(/(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  if (!match) return null;
+  let h = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const s = match[3] ? parseInt(match[3], 10) : 0;
+  const up = timePart.toUpperCase();
+  if (up.includes('PM') && h < 12) h += 12;
+  if (up.includes('AM') && h === 12) h = 0;
+  return { h, m, s };
+}
+
+function detectMDY(rows) {
+  for (const r of rows) {
+    const raw = r['Date'] || r['Time'];
+    if (!raw || typeof raw === 'number') continue;
+    const parts = String(raw).trim().split(/\s+/)[0].replace(/-/g, '/').split('/');
+    if (parts.length === 3) {
+      const a = parseInt(parts[0], 10), b = parseInt(parts[1], 10);
+      if (a > 1000) return false;
+      if (a > 12) return false;
+      if (b > 12) return true;
+    }
+  }
+  return false;
+}
+
+function formatDate(d) {
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function formatTime(d) {
+  if (!d) return '';
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+function formatDuration(ms) {
+  if (!ms || ms <= 0) return '';
+  const totalMins = Math.floor(ms / 60000);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function getEnabledShifts() {
+  const list = [];
+  for (let i = 1; i <= 4; i++) {
+    if (document.getElementById(`s${i}_en`).checked) {
+      const st = document.getElementById(`s${i}_start`).value.split(':');
+      const en = document.getElementById(`s${i}_end`).value.split(':');
+      list.push({
+        id: i,
+        name: `الوردية ${i}`,
+        type: document.getElementById(`s${i}_type`).value,
+        startMins: parseInt(st[0], 10) * 60 + parseInt(st[1], 10),
+        endMins: parseInt(en[0], 10) * 60 + parseInt(en[1], 10)
+      });
+    }
+  }
+  return list;
+}
+
+function matchShiftForTime(dt, shifts) {
+  if (!shifts.length) return { name: 'الوردية 1', type: 'صباحي' };
+  const mins = dt.getHours() * 60 + dt.getMinutes();
+  let best = shifts[0];
+  let minDiff = 99999;
+  for (const s of shifts) {
+    let diff = Math.abs(mins - s.startMins);
+    if (diff > 720) diff = 1440 - diff;
+    if (diff < minDiff) {
+      minDiff = diff;
+      best = s;
+    }
+  }
+  return best;
+}
+
+function classifyState(stateRaw, newStateRaw) {
+  const s1 = String(stateRaw || '').trim().toLowerCase();
+  const s2 = String(newStateRaw || '').trim().toLowerCase();
+  const combined = s1 + ' ' + s2;
+
+  if (combined.includes('overtime out') || combined.includes('over time out')) return 'OUT';
+  if (combined.includes('overtime in') || combined.includes('over time in')) return 'IN';
+  if (combined.includes('out') || combined.includes('c/out') || combined.includes('check out')) return 'OUT';
+  if (combined.includes('in') || combined.includes('c/in') || combined.includes('check in')) return 'IN';
+  return 'UNKNOWN';
+}
+
+async function handleAnalyze() {
+  const fileInput = document.getElementById('excelFile');
+  const statusEl = document.getElementById('statusMsg');
+  if (!fileInput.files.length) {
+    alert('يرجى اختيار ملف Excel أو CSV أولاً');
+    return;
+  }
+
+  statusEl.textContent = '⏳ جاري قراءة وتحليل البيانات...';
+  try {
+    await ensureXLSX();
+  } catch (err) {
+    statusEl.textContent = '❌ تعذر تحميل مكتبة الإكسيل، تأكد من الاتصال بالإنترنت.';
+    return;
+  }
+
+  const shifts = getEnabledShifts();
+  if (!shifts.length) {
+    alert('يرجى تفعيل وردية واحدة على الأقل');
+    return;
+  }
+
+  const firstShift = shifts[0];
+  const earlyTol = parseInt(document.getElementById('earlyTolerance').value, 10) || 0;
+  let dayCutoffMins = firstShift.startMins - earlyTol;
+  if (dayCutoffMins < 0) dayCutoffMins = 0;
+
+  const eveningOtExtendHrs = parseFloat(document.getElementById('eveningOtExtend').value) || 0;
+  const eveningExtendMins = firstShift.startMins + Math.round(eveningOtExtendHrs * 60);
+
+  const stdHours = parseFloat(document.getElementById('standardHours').value) || 8;
+  const stdMs = stdHours * 3600 * 1000;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet);
+    const isMDY = detectMDY(rows);
+
+    const empPunches = {};
+
+    rows.forEach(r => {
+      const empId = r['Employee ID'] ?? r['AC-No.'];
+      if (empId === undefined || empId === null || empId === '') return;
+
+      const rawName = r['First Name'] ?? r['Name'];
+      const name = (rawName && String(rawName).trim() !== '') ? String(rawName).trim() : String(empId);
+      const area = r['Area Name'] ? String(r['Area Name']).trim() : '';
+      const device = r['Device Name'] ? String(r['Device Name']).trim() : '';
+
+      let dt = null;
+      if (r['Date'] !== undefined && r['Time'] !== undefined) {
+        const dPart = parseDateOnly(r['Date'], isMDY);
+        const tPart = parseTimeOnly(r['Time']);
+        if (dPart && tPart) {
+          dt = new Date(dPart.y, dPart.m - 1, dPart.d, tPart.h, tPart.m, tPart.s);
+        }
+      } else if (r['Time'] !== undefined) {
+        const dPart = parseDateOnly(r['Time'], isMDY);
+        const tPart = parseTimeOnly(r['Time']);
+        if (dPart && tPart) {
+          dt = new Date(dPart.y, dPart.m - 1, dPart.d, tPart.h, tPart.m, tPart.s);
+        }
+      }
+
+      if (!dt || isNaN(dt.getTime())) return;
+
+      const rawState = r['Punch State'] ?? r['State'] ?? '';
+      const newState = r['New State'] ?? '';
+      const dir = classifyState(rawState, newState);
+
+      const idKey = String(empId).trim();
+      if (!empPunches[idKey]) empPunches[idKey] = [];
+      empPunches[idKey].push({ dt, dir, name, area, device });
+    });
+
+    const results = [];
+    const areasSet = new Set();
+    const devicesSet = new Set();
+
+    Object.keys(empPunches).forEach(empId => {
+      const punches = empPunches[empId].sort((a, b) => a.dt - b.dt);
+
+      // تجميع البصمات مبدئياً حسب يوم العمل الفعلي (يبدأ من بداية الوردية الأولى)
+      const dayMap = new Map();
+
+      punches.forEach(p => {
+        const punchMins = p.dt.getHours() * 60 + p.dt.getMinutes();
+        const workDate = new Date(p.dt);
+        if (punchMins < dayCutoffMins) {
+          workDate.setDate(workDate.getDate() - 1);
+        }
+        workDate.setHours(0, 0, 0, 0);
+
+        const dKey = formatDate(workDate);
+        if (!dayMap.has(dKey)) {
+          dayMap.set(dKey, { workDate, list: [] });
+        }
+        dayMap.get(dKey).list.push(p);
+      });
+
+      const sortedDays = Array.from(dayMap.values()).sort((a, b) => a.workDate - b.workDate);
+
+      // معالجة امتداد إضافي الشفت المسائي لما بعد بداية الوردية الأولى في اليوم التالي
+      for (let i = 0; i < sortedDays.length - 1; i++) {
+        const currDay = sortedDays[i];
+        const nextDay = sortedDays[i + 1];
+        const diffDays = Math.round((nextDay.workDate - currDay.workDate) / 86400000);
+        if (diffDays !== 1 || !currDay.list.length || !nextDay.list.length) continue;
+
+        const currFirst = currDay.list[0];
+        const currShift = matchShiftForTime(currFirst.dt, shifts);
+
+        // إذا كان اليوم الحالي شفت مسائي ولم يغلق بعد، وأول بصمة في اليوم التالي هي خروج ضمن سماحية إضافي المسائي
+        if (currShift.type === 'مسائي' && currDay.list.length === 1) {
+          const nextFirst = nextDay.list[0];
+          const nextMins = nextFirst.dt.getHours() * 60 + nextFirst.dt.getMinutes();
+          if (nextFirst.dir === 'OUT' && nextMins <= eveningExtendMins) {
+            currDay.list.push(nextDay.list.shift());
+          }
+        }
+      }
+
+      // بناء السجل الفريد لكل يوم (ممنوع تكرار التاريخ) دون استبعاد أي بصمة
+      sortedDays.forEach(dayObj => {
+        if (!dayObj.list.length) return;
+        const list = dayObj.list;
+
+        let inPunch = null;
+        let outPunch = null;
+
+        if (list.length === 1) {
+          const p = list[0];
+          if (p.dir === 'OUT') {
+            outPunch = p;
+          } else if (p.dir === 'IN') {
+            inPunch = p;
+          } else {
+            // تصنيف Unknown حسب الشفت
+            const sh = matchShiftForTime(p.dt, shifts);
+            const mins = p.dt.getHours() * 60 + p.dt.getMinutes();
+            const distStart = Math.abs(mins - sh.startMins);
+            const distEnd = Math.abs(mins - sh.endMins);
+            if (distEnd < distStart) {
+              outPunch = p;
+            } else {
+              inPunch = p;
+            }
+          }
+        } else {
+          // وجود بصمتين أو أكثر (يشمل تكرار C/In أو تكرار C/Out أو OverTime In/Out): أول بصمة دخول وآخر بصمة خروج
+          inPunch = list[0];
+          outPunch = list[list.length - 1];
+        }
+
+        const refPunch = inPunch || outPunch;
+        const matchedShift = matchShiftForTime(refPunch.dt, shifts);
+
+        let totalMs = 0;
+        let otMs = 0;
+        if (inPunch && outPunch && outPunch.dt > inPunch.dt) {
+          totalMs = outPunch.dt - inPunch.dt;
+          if (totalMs > stdMs) {
+            otMs = totalMs - stdMs;
+          }
+        }
+
+        if (refPunch.area) areasSet.add(refPunch.area);
+        if (refPunch.device) devicesSet.add(refPunch.device);
+
+        results.push({
+          empId,
+          name: refPunch.name,
+          area: refPunch.area,
+          device: refPunch.device,
+          dateObj: dayObj.workDate,
+          date: formatDate(dayObj.workDate),
+          shiftName: matchedShift.name,
+          shiftType: matchedShift.type,
+          inTime: inPunch ? formatTime(inPunch.dt) : '',
+          outTime: outPunch ? formatTime(outPunch.dt) : '',
+          totalHours: formatDuration(totalMs),
+          overtime: formatDuration(otMs)
+        });
+      });
+    });
+
+    results.sort((a, b) => {
+      const cmp = a.empId.localeCompare(b.empId, undefined, { numeric: true });
+      if (cmp !== 0) return cmp;
+      return a.dateObj - b.dateObj;
+    });
+
+    allProcessedData = results;
+    populateDropdown('filterArea', areasSet, 'كل المناطق (Area Name)');
+    populateDropdown('filterDevice', devicesSet, 'كل الأجهزة (Device Name)');
+    applyFilters();
+
+    statusEl.textContent = `✅ تم تحليل ${results.length} سجل بنجاح (احتساب جميع البصمات دون استبعاد).`;
+  };
+
+  reader.readAsArrayBuffer(fileInput.files[0]);
+}
+
+function populateDropdown(id, itemsSet, defaultLabel) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="">${defaultLabel}</option>`;
+  Array.from(itemsSet).sort().forEach(val => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    sel.appendChild(opt);
+  });
+}
+
+function applyFilters() {
+  const q = document.getElementById('filterSearch').value.trim().toLowerCase();
+  const area = document.getElementById('filterArea').value;
+  const device = document.getElementById('filterDevice').value;
+  const type = document.getElementById('filterType').value;
+
+  filteredData = allProcessedData.filter(r => {
+    if (q && !r.empId.toLowerCase().includes(q) && !r.name.toLowerCase().includes(q)) return false;
+    if (area && r.area !== area) return false;
+    if (device && r.device !== device) return false;
+    if (type && r.shiftType !== type) return false;
+    return true;
+  });
+
+  renderTable(filteredData);
+}
+
+function renderTable(data) {
+  const tbody = document.querySelector('#resultTable tbody');
+  tbody.innerHTML = '';
+  data.forEach(r => {
+    const badgeClass = r.shiftType === 'صباحي' ? 'badge-morning' : 'badge-evening';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.empId}</td>
+      <td>${r.name}</td>
+      <td>${r.area}</td>
+      <td>${r.device}</td>
+      <td>${r.date}</td>
+      <td>${r.shiftName}</td>
+      <td><span class="${badgeClass}">${r.shiftType}</span></td>
+      <td>${r.inTime}</td>
+      <td>${r.outTime}</td>
+      <td>${r.totalHours}</td>
+      <td>${r.overtime}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function exportExcel() {
+  if (!filteredData.length) {
+    alert('لا توجد بيانات لتصديرها!');
+    return;
+  }
+  const exportRows = filteredData.map(r => ({
+    'كود الموظف': r.empId,
+    'الاسم': r.name,
+    'Area Name': r.area,
+    'Device Name': r.device,
+    'التاريخ': r.date,
+    'الوردية': r.shiftName,
+    'النوع': r.shiftType,
+    'دخول': r.inTime,
+    'خروج': r.outTime,
+    'إجمالي الساعات': r.totalHours,
+    'الوقت الإضافي': r.overtime
+  }));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(exportRows);
+  XLSX.utils.book_append_sheet(wb, ws, 'تحليل الحضور');
+  XLSX.writeFile(wb, 'تحليل_الحضور_والانصراف.xlsx');
+}
+</script>
+</body>
+</html>
