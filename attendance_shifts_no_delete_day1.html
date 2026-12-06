@@ -3,45 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تحليل بصمات الموظفين واحتساب الإضافي والشفت الخاص</title>
+    <title>تحليل بصمات الموظفين واحتساب الإضافي + البحث الفوري</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         body { font-family: Tahoma, Arial, sans-serif; background: #f3f6fb; color: #1c2b3a; margin: 0; padding: 20px; }
-        .container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e5ebf2; }
+        .container { max-width: 1150px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e5ebf2; }
         h2 { margin-top: 0; color: #10243e; font-size: 20px; }
         p.desc { color: #5a6a7e; font-size: 13px; line-height: 1.7; }
         .section-box { background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 15px; }
-        .section-title { font-size: 13px; font-weight: bold; color: #10243e; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .section-title { font-size: 13px; font-weight: bold; color: #1769aa; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
         .controls { display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; }
         .control-group { display: flex; flex-direction: column; gap: 6px; }
         label { font-size: 12px; font-weight: bold; color: #334155; }
-        input[type="file"], input[type="time"] { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 13px; background: #fff; }
-        input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+        input[type="file"], input[type="time"], input[type="text"], select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 13px; background: #fff; }
+        input[type="text"] { min-width: 240px; }
+        .checkbox-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; color: #10243e; cursor: pointer; }
         .buttons { display: flex; gap: 10px; margin-top: 10px; }
-        button { padding: 10px 20px; border: none; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button { padding: 10px 18px; border: none; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
         .btn-primary { background: #1769aa; color: #fff; }
         .btn-primary:hover { background: #115286; }
         .btn-success { background: #16734b; color: #fff; }
         .btn-success:hover { background: #11593a; }
         .btn-success:disabled { background: #94a3b8; cursor: not-allowed; }
-        .status-box { padding: 12px 15px; border-radius: 8px; font-size: 13px; background: #eef6fc; color: #1769aa; border: 1px solid #cce3f6; margin-top: 15px; }
-        .summary { margin-top: 15px; display: none; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .btn-secondary { background: #475569; color: #fff; }
+        .btn-secondary:hover { background: #334155; }
+        .status-box { padding: 12px 15px; border-radius: 8px; font-size: 13px; background: #eef6fc; color: #1769aa; border: 1px solid #cce3f6; }
+        .summary { margin-top: 15px; display: none; grid-template-columns: repeat(5, 1fr); gap: 12px; }
         .stat-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 10px; text-align: center; }
         .stat-card span { display: block; font-size: 12px; color: #64748b; margin-bottom: 5px; }
         .stat-card strong { font-size: 18px; color: #10243e; }
-        .special-box { background: #fdfaf3; border-color: #f3e5c0; }
+
+        /* قسم البحث والعرض في الويب */
+        .search-section { display: none; margin-top: 20px; border-top: 2px solid #e2e8f0; padding-top: 20px; }
+        .search-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #f0f9ff; padding: 15px; border-radius: 10px; border: 1px solid #bae6fd; margin-bottom: 15px; }
+        .table-wrapper { overflow-x: auto; max-height: 500px; border: 1px solid #e2e8f0; border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: right; }
+        th { background: #10243e; color: #fff; padding: 10px 12px; position: sticky; top: 0; white-space: nowrap; }
+        td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+        tr:nth-child(even) { background: #f8fafc; }
+        tr:hover { background: #eef6fc; }
+        .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
+        .badge-ot { background: #dcfce7; color: #166534; }
+        .badge-early { background: #fee2e2; color: #991b1b; }
+        .badge-noout { background: #fef3c7; color: #92400e; }
+        .badge-ok { background: #e0f2fe; color: #075985; }
+        .emp-summary-banner { display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; font-size: 13px; color: #1e293b; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        @media (max-width: 768px) { .summary { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>📋 تحليل بصمات الموظفين واحتساب الإضافي والشفت الخاص</h2>
+    <h2>📋 تحليل بصمات الموظفين، الشفت الخاص، والبحث الفوري</h2>
     <p class="desc">
-        يتم قراءة ملفات الحضور (CSV أو Excel) وتحليل بصمات جميع الموظفين بنظام 12 ساعة، مع دعم الشفت العادي والشفت الخاص (الحضور بعد منتصف الليل والخروج صباحاً في نفس اليوم).
+        ارفع ملفات الحضور (CSV أو Excel) لمعالجة بصمات جميع الموظفين، ثم ابحث مباشرة بالكود أو الاسم داخل الصفحة لعرض كافة البيانات، أو صدّر التقرير إلى Excel.
     </p>
 
     <div class="section-box">
-        <div class="section-title">📂 1. اختيار الملفات وإعدادات الشفت العادي</div>
+        <div class="section-title">1️⃣ اختيار الملفات وإعدادات الشفت العادي</div>
         <div class="controls">
             <div class="control-group">
                 <label for="fileInput">اختر ملف أو أكثر (CSV / XLS / XLSX):</label>
@@ -58,18 +77,20 @@
         </div>
     </div>
 
-    <div class="section-box special-box">
+    <div class="section-box">
         <div class="section-title">
-            <input type="checkbox" id="enableSpecialShift" checked>
-            <label for="enableSpecialShift" style="font-size: 13px; color: #10243e; cursor: pointer;">🌙 2. تفعيل شروط الشفت الخاص (الحضور بعد 12:00 صباحاً على نفس اليوم)</label>
+            <label class="checkbox-label">
+                <input type="checkbox" id="enableSpecialShift" checked>
+                2️⃣ تفعيل الشفت الخاص (الحضور بعد 12:00 صباحاً والخروج صباحاً في نفس اليوم)
+            </label>
         </div>
-        <div class="controls" id="specialControls">
+        <div class="controls" id="specialShiftControls">
             <div class="control-group">
-                <label for="specialWindowStart">بداية نافذة الحضور الخاص:</label>
+                <label for="specialWindowStart">🌙 بداية نافذة الحضور الخاص:</label>
                 <input type="time" id="specialWindowStart" value="00:00">
             </div>
             <div class="control-group">
-                <label for="specialWindowEnd">نهاية نافذة الحضور الخاص:</label>
+                <label for="specialWindowEnd">🌙 نهاية نافذة الحضور الخاص:</label>
                 <input type="time" id="specialWindowEnd" value="03:00">
             </div>
             <div class="control-group">
@@ -79,9 +100,9 @@
         </div>
     </div>
 
-    <div class="buttons">
+    <div class="buttons" style="margin-bottom: 15px;">
         <button class="btn-primary" onclick="processFiles()">تحليل البيانات</button>
-        <button class="btn-success" id="exportBtn" onclick="exportToExcel()" disabled>⬇ تصدير Excel</button>
+        <button class="btn-success" id="exportBtn" onclick="exportToExcel()" disabled>⬇ تصدير كل البيانات Excel</button>
     </div>
 
     <div class="status-box" id="statusBox">في انتظار اختيار ملف Excel أو CSV...</div>
@@ -89,16 +110,65 @@
     <div class="summary" id="summaryBox">
         <div class="stat-card"><span>إجمالي الحركات</span><strong id="totalPunches">0</strong></div>
         <div class="stat-card"><span>عدد الموظفين</span><strong id="totalEmployees">0</strong></div>
-        <div class="stat-card"><span>أيام العمل المجمعة</span><strong id="totalShifts">0</strong></div>
+        <div class="stat-card"><span>إجمالي أيام العمل</span><strong id="totalShifts">0</strong></div>
+        <div class="stat-card"><span>شفتات خاصة (صباحية)</span><strong id="totalSpecialShifts">0</strong></div>
         <div class="stat-card"><span>حالات بها إضافي</span><strong id="totalOvertimeCount">0</strong></div>
+    </div>
+
+    <!-- قسم البحث والعرض الفوري في الويب -->
+    <div class="search-section" id="searchSection">
+        <div class="section-title">🔍 البحث الفوري في بيانات الموظفين</div>
+        <div class="search-bar">
+            <div class="control-group">
+                <label for="searchInput">اكتب كود الموظف (أو جزء من الاسم / الفرع):</label>
+                <input type="text" id="searchInput" placeholder="مثال: 5487 أو 12500..." oninput="filterTable()">
+            </div>
+            <div class="control-group">
+                <label for="statusFilter">تصفية حسب الحالة:</label>
+                <select id="statusFilter" onchange="filterTable()">
+                    <option value="all">الكل</option>
+                    <option value="overtime">يستحق إضافي</option>
+                    <option value="early">خروج مبكر</option>
+                    <option value="noout">بدون بصمة خروج</option>
+                </select>
+            </div>
+            <button class="btn-secondary" onclick="clearSearch()">إظهار الكل</button>
+            <button class="btn-success" onclick="exportFilteredToExcel()">⬇ تصدير نتائج البحث Excel</button>
+        </div>
+
+        <div class="emp-summary-banner" id="empBanner"></div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>كود الموظف</th>
+                        <th>اسم الموظف</th>
+                        <th>نوع الشفت</th>
+                        <th>تاريخ الشفت</th>
+                        <th>أول بصمة (دخول)</th>
+                        <th>آخر بصمة (خروج)</th>
+                        <th>نهاية الشفت</th>
+                        <th>حالة الانصراف</th>
+                        <th>ساعات العمل</th>
+                        <th>ساعات الإضافي</th>
+                        <th>البصمات</th>
+                        <th>Area Name</th>
+                        <th>Device Name</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
     </div>
 </div>
 
 <script>
     let processedReport = [];
+    let currentFilteredReport = [];
 
     document.getElementById('enableSpecialShift').addEventListener('change', function() {
-        const inputs = document.querySelectorAll('#specialControls input');
+        const inputs = document.querySelectorAll('#specialShiftControls input');
         inputs.forEach(inp => inp.disabled = !this.checked);
     });
 
@@ -134,26 +204,23 @@
     }
 
     function formatTime12(d) {
-        if (!d) return "";
         let hours = d.getHours();
         const minutes = String(d.getMinutes()).padStart(2, '0');
         const seconds = String(d.getSeconds()).padStart(2, '0');
         const ampm = hours >= 12 ? 'PM' : 'AM';
         hours = hours % 12;
         hours = hours ? hours : 12;
-        const strHours = String(hours).padStart(2, '0');
-        return `${strHours}:${minutes}:${seconds} ${ampm}`;
+        return `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
     }
 
-    function formatTimeStr24To12(timeStr) {
-        if (!timeStr) return "";
-        const [hStr, mStr] = timeStr.split(':');
+    function formatTimeStr12(hhmm) {
+        if (!hhmm) return "";
+        const [hStr, mStr] = hhmm.split(':');
         let hours = parseInt(hStr, 10);
-        const minutes = mStr || "00";
         const ampm = hours >= 12 ? 'PM' : 'AM';
         hours = hours % 12;
         hours = hours ? hours : 12;
-        return `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+        return `${String(hours).padStart(2, '0')}:${mStr} ${ampm}`;
     }
 
     function minutesToHHMM(totalMins) {
@@ -163,21 +230,30 @@
         return `${h}:${m}`;
     }
 
-    function timeToMinutes(timeStr) {
-        const [h, m] = timeStr.split(':').map(Number);
+    function timeToMinutes(hhmm) {
+        const [h, m] = hhmm.split(':').map(Number);
         return h * 60 + m;
+    }
+
+    function isTimeInSpecialWindow(mins, winStart, winEnd) {
+        if (winStart <= winEnd) {
+            return mins >= winStart && mins <= winEnd;
+        } else {
+            return mins >= winStart || mins <= winEnd;
+        }
     }
 
     async function processFiles() {
         const fileInput = document.getElementById('fileInput');
         const statusBox = document.getElementById('statusBox');
+
         const shiftStartVal = document.getElementById('shiftStart').value || "07:00";
         const shiftEndVal = document.getElementById('shiftEnd').value || "16:00";
 
-        const isSpecialEnabled = document.getElementById('enableSpecialShift').checked;
-        const spWinStartVal = document.getElementById('specialWindowStart').value || "00:00";
-        const spWinEndVal = document.getElementById('specialWindowEnd').value || "03:00";
-        const spEndVal = document.getElementById('specialShiftEnd').value || "08:00";
+        const useSpecial = document.getElementById('enableSpecialShift').checked;
+        const specWinStartVal = document.getElementById('specialWindowStart').value || "00:00";
+        const specWinEndVal = document.getElementById('specialWindowEnd').value || "03:00";
+        const specEndVal = document.getElementById('specialShiftEnd').value || "08:00";
 
         if (!fileInput.files.length) {
             statusBox.textContent = "⚠️ يرجى اختيار ملف واحد على الأقل أولاً.";
@@ -205,8 +281,8 @@
                         allRecords.push({
                             empId: empId,
                             name: String(row['First Name'] || empId).trim(),
-                            areaName: String(row['Area Name'] || 'غير محدد').trim(),
-                            deviceName: String(row['Device Name'] || 'غير محدد').trim(),
+                            areaName: String(row['Area Name'] || '').trim(),
+                            deviceName: String(row['Device Name'] || '').trim(),
                             rawState: String(row['Punch State'] || ''),
                             datetime: dt
                         });
@@ -220,7 +296,7 @@
                         allRecords.push({
                             empId: empId,
                             name: String(row['Name'] || empId).trim(),
-                            areaName: 'جهاز البصمة',
+                            areaName: 'تقرير الماكينة',
                             deviceName: 'جهاز البصمة',
                             rawState: String(row['New State'] || row['State'] || ''),
                             datetime: dt
@@ -235,134 +311,126 @@
             return;
         }
 
-        const shiftStartMinutes = timeToMinutes(shiftStartVal);
-        const shiftEndMinutes = timeToMinutes(shiftEndVal);
-        const spWinStartMins = timeToMinutes(spWinStartVal);
-        const spWinEndMins = timeToMinutes(spWinEndVal);
-        const spEndMins = timeToMinutes(spEndVal);
-
-        // ترتيب جميع السجلات حسب الموظف ثم الوقت الفعلي
         allRecords.sort((a, b) => {
             if (a.empId !== b.empId) return a.empId.localeCompare(b.empId, undefined, { numeric: true });
             return a.datetime - b.datetime;
         });
 
-        // تجميع السجلات حسب الموظف أولاً لاكتشاف الشفت الخاص بدقة
+        const shiftStartMins = timeToMinutes(shiftStartVal);
+        const shiftEndMins = timeToMinutes(shiftEndVal);
+        const specWinStartMins = timeToMinutes(specWinStartVal);
+        const specWinEndMins = timeToMinutes(specWinEndVal);
+        const specEndMins = timeToMinutes(specEndVal);
+
         const recordsByEmp = {};
         allRecords.forEach(rec => {
             if (!recordsByEmp[rec.empId]) recordsByEmp[rec.empId] = [];
             recordsByEmp[rec.empId].push(rec);
         });
 
-        const groupedShifts = [];
-        const uniqueEmployees = new Set(Object.keys(recordsByEmp));
+        let shiftsList = [];
 
         Object.keys(recordsByEmp).forEach(empId => {
             const empPunches = recordsByEmp[empId];
-            let i = 0;
+            let currentShift = null;
 
-            while (i < empPunches.length) {
-                const p = empPunches[i];
-                const mins = p.datetime.getHours() * 60 + p.datetime.getMinutes();
-                const dateStr = formatDate(p.datetime);
+            empPunches.forEach(rec => {
+                const mins = rec.datetime.getHours() * 60 + rec.datetime.getMinutes();
+                const calDateStr = formatDate(rec.datetime);
 
-                // التحقق هل هذه البصمة بداية شفت خاص (حضور بعد 12 صباحاً داخل النافذة المحددة)
-                const isInSpecialWindow = isSpecialEnabled && (mins >= spWinStartMins && mins <= spWinEndMins);
-                const isCheckIn = !p.rawState.toLowerCase().includes('out');
-
-                if (isInSpecialWindow && isCheckIn) {
-                    // شفت خاص يُنسب لنفس يوم الحضور
-                    const specialPunches = [p];
-                    let j = i + 1;
-
-                    // ضم كل البصمات التالية في نفس اليوم التي تقع قبل بداية الشفت الصباحي أو ضمن فترة الشفت الخاص (مثلاً حتى قبل الظهر)
-                    while (j < empPunches.length) {
-                        const nextP = empPunches[j];
-                        const nextDateStr = formatDate(nextP.datetime);
-                        const nextMins = nextP.datetime.getHours() * 60 + nextP.datetime.getMinutes();
-
-                        // إذا كانت في نفس اليوم وقبل منتصف النهار (12:00 PM) أو قبل نهاية الشفت الخاص + 4 ساعات سماح إضافي
-                        const maxSpecialCutoff = Math.max(spEndMins + 240, 720);
-                        if (nextDateStr === dateStr && nextMins <= maxSpecialCutoff) {
-                            specialPunches.push(nextP);
-                            j++;
-                            if (nextP.rawState.toLowerCase().includes('out')) {
-                                break;
-                            }
-                        } else {
-                            break;
-                        }
-                    }
-
-                    groupedShifts.push({
-                        empId: empId,
-                        name: p.name,
-                        shiftDate: dateStr,
-                        shiftType: "خاص (صباحي)",
-                        punches: specialPunches
-                    });
-
-                    i = j;
-                } else {
-                    // شفت عادي: يُنسب لليوم السابق إذا كان قبل بداية الشفت العادي
-                    const shiftDateObj = new Date(p.datetime);
-                    if (mins < shiftStartMinutes) {
-                        shiftDateObj.setDate(shiftDateObj.getDate() - 1);
-                    }
-                    const normalShiftDate = formatDate(shiftDateObj);
-
-                    // البحث عن آخر مجموعة شفت عادي لنفس الموظف ونفس تاريخ الشفت
-                    let existingGroup = groupedShifts.find(g => g.empId === empId && g.shiftDate === normalShiftDate && g.shiftType === "عادي");
-                    if (!existingGroup) {
-                        existingGroup = {
-                            empId: empId,
-                            name: p.name,
-                            shiftDate: normalShiftDate,
-                            shiftType: "عادي",
-                            punches: []
+                if (useSpecial && isTimeInSpecialWindow(mins, specWinStartMins, specWinEndMins)) {
+                    const isOutState = rec.rawState.toLowerCase().includes('out');
+                    if (currentShift && !currentShift.isSpecial && currentShift.shiftDate !== calDateStr && isOutState) {
+                        currentShift.punches.push(rec);
+                    } else if (currentShift && currentShift.isSpecial && currentShift.shiftDate === calDateStr) {
+                        currentShift.punches.push(rec);
+                    } else {
+                        if (currentShift) shiftsList.push(currentShift);
+                        currentShift = {
+                            empId: rec.empId,
+                            name: rec.name,
+                            shiftDate: calDateStr,
+                            isSpecial: true,
+                            punches: [rec]
                         };
-                        groupedShifts.push(existingGroup);
                     }
-                    if (existingGroup.name === existingGroup.empId && p.name !== existingGroup.empId && p.name !== "") {
-                        existingGroup.name = p.name;
-                    }
-                    existingGroup.punches.push(p);
-                    i++;
+                    return;
                 }
-            }
+
+                if (currentShift && currentShift.isSpecial && currentShift.shiftDate === calDateStr) {
+                    const firstMins = currentShift.punches[0].datetime.getHours() * 60 + currentShift.punches[0].datetime.getMinutes();
+                    if (mins >= firstMins && mins <= Math.max(specEndMins + 240, 720)) {
+                        currentShift.punches.push(rec);
+                        return;
+                    }
+                }
+
+                const shiftDateObj = new Date(rec.datetime);
+                if (mins < shiftStartMins) {
+                    shiftDateObj.setDate(shiftDateObj.getDate() - 1);
+                }
+                const normalShiftDate = formatDate(shiftDateObj);
+
+                if (currentShift && !currentShift.isSpecial && currentShift.shiftDate === normalShiftDate) {
+                    currentShift.punches.push(rec);
+                } else {
+                    if (currentShift) shiftsList.push(currentShift);
+                    currentShift = {
+                        empId: rec.empId,
+                        name: rec.name,
+                        shiftDate: normalShiftDate,
+                        isSpecial: false,
+                        punches: [rec]
+                    };
+                }
+            });
+
+            if (currentShift) shiftsList.push(currentShift);
         });
 
         let overtimeCases = 0;
+        let specialCases = 0;
 
-        processedReport = groupedShifts.map(item => {
+        processedReport = shiftsList.map(item => {
+            let bestName = item.empId;
+            item.punches.forEach(p => {
+                if (p.name && p.name !== item.empId) bestName = p.name;
+            });
+
             const firstPunch = item.punches[0];
             const lastPunch = item.punches.length > 1 ? item.punches[item.punches.length - 1] : null;
-            const areas = [...new Set(item.punches.map(p => p.areaName))].join(' / ');
-            const devices = [...new Set(item.punches.map(p => p.deviceName))].join(' / ');
+            const areas = [...new Set(item.punches.map(p => p.areaName).filter(Boolean))].join(' / ');
+            const devices = [...new Set(item.punches.map(p => p.deviceName).filter(Boolean))].join(' / ');
 
             const [sYear, sMonth, sDay] = item.shiftDate.split('-').map(Number);
             let targetEndDt;
-            let appliedEndStr12;
+            let endLabel12;
+            let shiftTypeLabel;
 
-            if (item.shiftType === "خاص (صباحي)") {
-                const [eH, eM] = spEndVal.split(':').map(Number);
-                targetEndDt = new Date(sYear, sMonth - 1, sDay, eH, eM, 0);
-                appliedEndStr12 = formatTimeStr24To12(spEndVal);
+            if (item.isSpecial) {
+                specialCases++;
+                shiftTypeLabel = "خاص (صباحي)";
+                const [spEndH, spEndM] = specEndVal.split(':').map(Number);
+                targetEndDt = new Date(sYear, sMonth - 1, sDay, spEndH, spEndM, 0);
+                endLabel12 = formatTimeStr12(specEndVal);
             } else {
-                const [eH, eM] = shiftEndVal.split(':').map(Number);
-                targetEndDt = new Date(sYear, sMonth - 1, sDay, eH, eM, 0);
-                if (shiftEndMinutes <= shiftStartMinutes) {
+                shiftTypeLabel = "عادي";
+                const [nEndH, nEndM] = shiftEndVal.split(':').map(Number);
+                targetEndDt = new Date(sYear, sMonth - 1, sDay, nEndH, nEndM, 0);
+                if (shiftEndMins <= shiftStartMins) {
                     targetEndDt.setDate(targetEndDt.getDate() + 1);
                 }
-                appliedEndStr12 = formatTimeStr24To12(shiftEndVal);
+                endLabel12 = formatTimeStr12(shiftEndVal);
             }
 
             let workHours = "00:00";
             let overtimeHours = "00:00";
             let attendanceStatus = "";
+            let statusCategory = "ok";
 
             if (!lastPunch) {
                 attendanceStatus = "بدون بصمة خروج";
+                statusCategory = "noout";
             } else {
                 const totalDiffMins = Math.floor((lastPunch.datetime - firstPunch.datetime) / 60000);
                 workHours = minutesToHHMM(totalDiffMins);
@@ -370,49 +438,156 @@
                 const diffFromShiftEndMins = Math.floor((lastPunch.datetime - targetEndDt) / 60000);
 
                 if (diffFromShiftEndMins < 0) {
-                    const earlyLeaveMins = Math.abs(diffFromShiftEndMins);
-                    attendanceStatus = `خروج مبكر (قبل الموعد بـ ${minutesToHHMM(earlyLeaveMins)})`;
+                    const earlyMins = Math.abs(diffFromShiftEndMins);
+                    attendanceStatus = `خروج مبكر (قبل الموعد بـ ${minutesToHHMM(earlyMins)})`;
+                    statusCategory = "early";
                 } else if (diffFromShiftEndMins > 0) {
                     overtimeHours = minutesToHHMM(diffFromShiftEndMins);
                     attendanceStatus = "يستحق إضافي";
+                    statusCategory = "overtime";
                     overtimeCases++;
                 } else {
                     attendanceStatus = "انصراف في الموعد تماماً";
+                    statusCategory = "ok";
                 }
             }
 
             return {
                 "كود الموظف": item.empId,
-                "اسم الموظف": item.name,
-                "نوع الشفت": item.shiftType,
+                "اسم الموظف": bestName,
+                "نوع الشفت": shiftTypeLabel,
                 "تاريخ الشفت": item.shiftDate,
                 "أول بصمة (دخول)": formatTime12(firstPunch.datetime),
                 "آخر بصمة (خروج)": lastPunch ? formatTime12(lastPunch.datetime) : "",
-                "نهاية الشفت المحددة": appliedEndStr12,
+                "نهاية الشفت المحددة": endLabel12,
                 "حالة الانصراف": attendanceStatus,
                 "إجمالي ساعات العمل": workHours,
                 "ساعات الإضافي": overtimeHours,
                 "عدد البصمات": item.punches.length,
                 "Area Name": areas,
-                "Device Name": devices
+                "Device Name": devices,
+                "_statusCat": statusCategory
             };
         });
 
-        statusBox.textContent = `✅ تم تحليل البيانات واحتساب الإضافي والشفت الخاص بنجاح!`;
+        statusBox.textContent = `✅ تم تحليل البيانات بنجاح! يمكنك البحث بالكود أدناه أو تصدير الملف.`;
         document.getElementById('summaryBox').style.display = 'grid';
         document.getElementById('totalPunches').textContent = allRecords.length;
-        document.getElementById('totalEmployees').textContent = uniqueEmployees.size;
+        document.getElementById('totalEmployees').textContent = Object.keys(recordsByEmp).length;
         document.getElementById('totalShifts').textContent = processedReport.length;
+        document.getElementById('totalSpecialShifts').textContent = specialCases;
         document.getElementById('totalOvertimeCount').textContent = overtimeCases;
         document.getElementById('exportBtn').disabled = false;
+
+        document.getElementById('searchSection').style.display = 'block';
+        filterTable();
+    }
+
+    function filterTable() {
+        const query = document.getElementById('searchInput').value.trim().toLowerCase();
+        const statusFilter = document.getElementById('statusFilter').value;
+
+        currentFilteredReport = processedReport.filter(row => {
+            const matchText = !query ||
+                row["كود الموظف"].toLowerCase().includes(query) ||
+                row["اسم الموظف"].toLowerCase().includes(query) ||
+                row["Area Name"].toLowerCase().includes(query) ||
+                row["Device Name"].toLowerCase().includes(query);
+
+            const matchStatus = statusFilter === "all" || row["_statusCat"] === statusFilter;
+            return matchText && matchStatus;
+        });
+
+        renderTable(currentFilteredReport);
+        updateEmployeeBanner(query, currentFilteredReport);
+    }
+
+    function updateEmployeeBanner(query, rows) {
+        const banner = document.getElementById('empBanner');
+        if (!query || rows.length === 0) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const uniqueIds = [...new Set(rows.map(r => r["كود الموظف"]))];
+        if (uniqueIds.length === 1) {
+            const empName = rows[0]["اسم الموظف"];
+            const empCode = rows[0]["كود الموظف"];
+            let totalOtMins = 0;
+            rows.forEach(r => {
+                const [h, m] = r["ساعات الإضافي"].split(':').map(Number);
+                totalOtMins += (h * 60 + m);
+            });
+
+            banner.style.display = 'flex';
+            banner.innerHTML = `
+                <div>👤 <strong>الموظف:</strong> ${empName} (كود: ${empCode})</div>
+                <div>📅 <strong>عدد الأيام الظاهرة:</strong> ${rows.length}</div>
+                <div>⏱ <strong>إجمالي ساعات الإضافي:</strong> ${minutesToHHMM(totalOtMins)}</div>
+            `;
+        } else {
+            banner.style.display = 'flex';
+            banner.innerHTML = `<div>🔎 <strong>نتائج البحث:</strong> تم العثور على ${rows.length} سجل لـ ${uniqueIds.length} موظف</div>`;
+        }
+    }
+
+    function renderTable(rows) {
+        const tbody = document.getElementById('tableBody');
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:20px; color:#64748b;">لا توجد نتائج مطابقة للبحث</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+            let badgeClass = 'badge-ok';
+            if (r._statusCat === 'overtime') badgeClass = 'badge-ot';
+            else if (r._statusCat === 'early') badgeClass = 'badge-early';
+            else if (r._statusCat === 'noout') badgeClass = 'badge-noout';
+
+            return `
+                <tr>
+                    <td><strong>${r["كود الموظف"]}</strong></td>
+                    <td>${r["اسم الموظف"]}</td>
+                    <td>${r["نوع الشفت"]}</td>
+                    <td>${r["تاريخ الشفت"]}</td>
+                    <td>${r["أول بصمة (دخول)"]}</td>
+                    <td>${r["آخر بصمة (خروج)"]}</td>
+                    <td>${r["نهاية الشفت المحددة"]}</td>
+                    <td><span class="badge ${badgeClass}">${r["حالة الانصراف"]}</span></td>
+                    <td>${r["إجمالي ساعات العمل"]}</td>
+                    <td><strong>${r["ساعات الإضافي"]}</strong></td>
+                    <td>${r["عدد البصمات"]}</td>
+                    <td>${r["Area Name"]}</td>
+                    <td>${r["Device Name"]}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function clearSearch() {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('statusFilter').value = 'all';
+        filterTable();
+    }
+
+    function cleanRowsForExport(rows) {
+        return rows.map(({ _statusCat, ...rest }) => rest);
     }
 
     function exportToExcel() {
         if (!processedReport.length) return;
-        const ws = XLSX.utils.json_to_sheet(processedReport);
+        const ws = XLSX.utils.json_to_sheet(cleanRowsForExport(processedReport));
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "تقرير الحضور والإضافي");
-        XLSX.writeFile(wb, `تقرير_الحضور_والإضافي_${formatDate(new Date())}.xlsx`);
+        XLSX.utils.book_append_sheet(wb, ws, "تقرير الحضور الشامل");
+        XLSX.writeFile(wb, `تقرير_الحضور_الشامل_${formatDate(new Date())}.xlsx`);
+    }
+
+    function exportFilteredToExcel() {
+        if (!currentFilteredReport.length) return;
+        const ws = XLSX.utils.json_to_sheet(cleanRowsForExport(currentFilteredReport));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "نتائج البحث");
+        XLSX.writeFile(wb, `نتائج_البحث_${formatDate(new Date())}.xlsx`);
     }
 </script>
 
