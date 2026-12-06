@@ -318,6 +318,7 @@ tr:hover { background: #eff6ff; }
 <th>التاريخ</th>
 <th>الوردية</th>
 <th>النوع</th>
+<th>حالة البصمة</th>
 <th>دخول</th>
 <th>خروج</th>
 <th>إجمالي الساعات</th>
@@ -492,7 +493,8 @@ function detectMDY(rows) {
 
 function formatDate(d) {
 
-    return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+    // تنسيق التاريخ النهائي: يوم-شهر-سنة
+    return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
 }
 
 /* تنسيق الوقت */
@@ -553,28 +555,60 @@ function getEnabledShifts() {
     return list;
 }
 
-/* تحديد الوردية الأقرب */
+/* ==========================================
+   مطابقة البصمة مع الورديات المحددة
+   - يتم تجاهل أي وردية غير مفعّلة.
+   - إذا وقعت البصمة داخل فترة الوردية (بما فيها عبور منتصف الليل)
+     تكون هذه الوردية هي المطابقة المباشرة.
+   - إذا لم تقع داخل أي وردية، يتم اختيار أقرب وردية
+     حسب أقرب حد زمني (بداية أو نهاية الوردية).
+   ========================================== */
+
+function getCircularMinuteDistance(a,b) {
+    const diff = Math.abs(a-b);
+    return Math.min(diff, 1440-diff);
+}
+
+function getShiftDistance(mins, shift) {
+    const start = shift.startMins;
+    const end = shift.endMins;
+
+    // تحديد ما إذا كانت الوردية تمتد بعد منتصف الليل
+    const isOvernight = end <= start;
+
+    // التحقق من وقوع البصمة داخل نطاق الوردية
+    const inside = isOvernight
+        ? (mins >= start || mins <= end)
+        : (mins >= start && mins <= end);
+
+    if (inside) return 0;
+
+    // خارج الوردية: المسافة إلى أقرب بداية أو نهاية
+    return Math.min(
+        getCircularMinuteDistance(mins, start),
+        getCircularMinuteDistance(mins, end)
+    );
+}
 
 function matchShiftForTime(dt,shifts) {
 
     if (!shifts.length) {
-        return {name:'الوردية 1',type:'صباحي'};
+        return {id:1,name:'الوردية 1',type:'صباحي'};
     }
 
     const mins = dt.getHours()*60 + dt.getMinutes();
 
     let best = shifts[0];
-    let minDiff = 99999;
+    let bestDistance = Infinity;
 
-    for (const s of shifts) {
+    // shifts تأتي من getEnabledShifts، أي الورديات المحددة فقط
+    for (const shift of shifts) {
+        const distance = getShiftDistance(mins, shift);
 
-        let diff = Math.abs(mins-s.startMins);
-
-        if (diff > 720) diff = 1440-diff;
-
-        if (diff < minDiff) {
-            minDiff = diff;
-            best = s;
+        // عند التعادل نحافظ على ترتيب الورديات (1 ثم 2 ثم 3 ثم 4)
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = shift;
         }
     }
 
@@ -682,14 +716,23 @@ async function handleAnalyze() {
         return;
     }
 
+    // الورديات مرتبة حسب رقمها؛ أول وردية مفعّلة هي المرجع.
+    // تُقرأ بداية الوردية مباشرة من إعدادات الشاشة عند كل عملية تحليل،
+    // لذلك لا توجد ساعة ثابتة داخل الكود.
     const firstShift = shifts[0];
 
     const earlyTol =
-        parseInt(document.getElementById('earlyTolerance').value,10) || 0;
+        Math.max(0, parseInt(document.getElementById('earlyTolerance').value,10) || 0);
 
-    let dayCutoffMins = firstShift.startMins - earlyTol;
+    // وقت بداية أول وردية مفعّلة (مثلاً 07:00 أو 08:30 أو أي وقت يحدده المستخدم).
+    const firstShiftStartMins = firstShift.startMins;
 
-    if (dayCutoffMins < 0) dayCutoffMins = 0;
+    // آخر دقيقة ضمن نافذة الخروج الصباحي: بداية أول وردية + السماحية.
+    // نحدّها بنهاية اليوم حتى لا تتحول النافذة إلى اليوم كله إذا كانت البداية متأخرة جداً.
+    const morningExitCutoffMins = Math.min(
+        1439,
+        firstShiftStartMins + earlyTol
+    );
 
     const eveningOtExtendHrs =
         parseFloat(document.getElementById('eveningOtExtend').value) || 0;
@@ -842,15 +885,9 @@ async function handleAnalyze() {
 
                 punches.forEach(p => {
 
-                    const punchMins =
-                        p.dt.getHours()*60 + p.dt.getMinutes();
-
+                    // التجميع المبدئي حسب التاريخ الفعلي للبصمة.
+                    // سيتم نقل البصمة الوحيدة المؤهلة لليوم السابق بعد التجميع.
                     const workDate = new Date(p.dt);
-
-                    if (punchMins < dayCutoffMins) {
-                        workDate.setDate(workDate.getDate()-1);
-                    }
-
                     workDate.setHours(0,0,0,0);
 
                     const dKey = formatDate(workDate);
@@ -865,6 +902,82 @@ async function handleAnalyze() {
 
                     dayMap.get(dKey).list.push(p);
 
+                });
+
+                /* =====================================
+                   ترحيل بصمات ما قبل بداية الوردية إلى اليوم السابق:
+                   1) بصمة OUT قبل بداية أول وردية تُرحّل لليوم السابق
+                      إذا لم توجد بصمة IN أقدم منها في نفس التاريخ.
+                      وهذا ينطبق حتى لو وُجدت بصمة دخول متأخرة في نفس اليوم.
+                   2) بصمة IN المنفردة قبل بداية أول وردية تُرحّل أيضاً
+                      لليوم السابق، بشرط أن تكون هي البصمة الوحيدة في اليوم.
+                   3) لا نغيّر وقت البصمة أو اتجاهها.
+                ===================================== */
+
+                const moveToPreviousDay = [];
+
+                for (const [dayKey, dayObj] of dayMap.entries()) {
+                    const earlyPunches = dayObj.list.filter(p => {
+                        const mins =
+                            p.dt.getHours()*60 + p.dt.getMinutes();
+
+                        // نافذة الخروج تُحسب من بداية أول وردية مفعّلة فعلياً
+                        // + السماحية المحددة في الشاشة، وليست مرتبطة بساعة 07:00.
+                        return mins < morningExitCutoffMins;
+                    });
+
+                    earlyPunches.forEach(p => {
+                        const hasEarlierIn = dayObj.list.some(
+                            other => other.dir === 'IN' && other.dt < p.dt
+                        );
+
+                        // خروج صباحي بلا دخول أقدم في نفس التاريخ:
+                        // اعتبره خروج اليوم السابق حتى لو وُجد دخول متأخر.
+                        const isUnpairedEarlyOut =
+                            p.dir === 'OUT' && !hasEarlierIn;
+
+                        // نحافظ على قاعدة ترحيل بصمة الدخول المنفردة.
+                        const isSingleEarlyIn =
+                            p.dir === 'IN' &&
+                            dayObj.list.length === 1;
+
+                        if (isUnpairedEarlyOut || isSingleEarlyIn) {
+                            const previousDate = new Date(dayObj.workDate);
+                            previousDate.setDate(previousDate.getDate()-1);
+                            previousDate.setHours(0,0,0,0);
+
+                            moveToPreviousDay.push({
+                                fromKey: dayKey,
+                                previousDate,
+                                punch: p
+                            });
+                        }
+                    });
+                }
+
+                // نقل البصمات المؤهلة دون تغيير وقتها أو اتجاهها أو بياناتها
+                moveToPreviousDay.forEach(item => {
+                    const sourceDay = dayMap.get(item.fromKey);
+                    if (!sourceDay) return;
+
+                    sourceDay.list = sourceDay.list.filter(
+                        p => p !== item.punch
+                    );
+
+                    const previousKey = formatDate(item.previousDate);
+
+                    if (!dayMap.has(previousKey)) {
+                        dayMap.set(previousKey, {
+                            workDate: item.previousDate,
+                            list: []
+                        });
+                    }
+
+                    dayMap.get(previousKey).list.push(item.punch);
+
+                    if (!sourceDay.list.length) {
+                        dayMap.delete(item.fromKey);
+                    }
                 });
 
                 const sortedDays = Array.from(dayMap.values())
@@ -1010,6 +1123,15 @@ async function handleAnalyze() {
                     const matchedShift =
                         matchShiftForTime(refPunch.dt,shifts);
 
+                    // الوردية الرابعة لا تُحتسب إلا بوجود بصمة دخول وبصمة خروج.
+                    if (
+                        matchedShift.id === 4 &&
+                        (!inPunch || !outPunch) &&
+                        !(outPunch && !inPunch)
+                    ) {
+                        return;
+                    }
+
                     /* حساب الساعات */
 
                     let totalMs = 0;
@@ -1053,6 +1175,13 @@ async function handleAnalyze() {
                         shiftName:matchedShift.name,
 
                         shiftType:matchedShift.type,
+
+                        punchStatus:
+                            (outPunch && !inPunch)
+                                ? 'خروج منفرد'
+                                : ((!outPunch && inPunch)
+                                    ? 'دخول منفرد'
+                                    : 'دخول وخروج'),
 
                         inTime:inPunch
                             ? formatTime(inPunch.dt)
@@ -1104,7 +1233,7 @@ async function handleAnalyze() {
             applyFilters();
 
             statusEl.textContent =
-                `✅ تم تحليل ${results.length} سجل بنجاح. تم إعطاء الأولوية لعمود State ثم باقي الحقول.`;
+                `✅ تم تحليل ${results.length} سجل بنجاح. تمت مطابقة البصمات مع الورديات المحددة، والتقريب لأقرب وردية عند عدم وجود تطابق مباشر، مع أولوية State ثم باقي الحقول.`;
 
         } catch(err) {
 
@@ -1228,6 +1357,10 @@ function renderTable(data) {
         typeTd.appendChild(badge);
         tr.appendChild(typeTd);
 
+        const statusTd = document.createElement('td');
+        statusTd.textContent = r.punchStatus || '';
+        tr.appendChild(statusTd);
+
         [
             r.inTime,
             r.outTime,
@@ -1276,6 +1409,8 @@ function exportExcel() {
         'الوردية':r.shiftName,
 
         'النوع':r.shiftType,
+
+        'حالة البصمة':r.punchStatus,
 
         'دخول':r.inTime,
 
