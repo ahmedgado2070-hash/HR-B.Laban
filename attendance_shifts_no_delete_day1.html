@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام الحضور والانصراف </title>
+    <title>نظام الحضور والانصراف الذكي - قارئ الملفات الشامل</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         :root {
@@ -309,7 +309,7 @@
                         <th>Employee Name</th>
                         <th>Date</th>
                         <th>Device Name (Entry)</th>
-                        <th>Area Name (Entry)</th>
+                        <th>Area Name</th>
                         <th>Entry</th>
                         <th>Exit</th>
                     </tr>
@@ -1005,7 +1005,7 @@ function runProcessing() {
             colMap.date = row.findIndex(c => c === 'date');
             colMap.state = row.findIndex(c => c === 'punch state' || c === 'state' || c === 'status');
             colMap.newState = row.findIndex(c => c === 'new state' || c === 'newstate');
-            colMap.area = row.findIndex(c => c === 'area name' || c === 'area' || c === 'department');
+            colMap.area = row.findIndex(c => c === 'area name');
             colMap.device = row.findIndex(c => c === 'device name' || c === 'device');
             break;
         }
@@ -1018,6 +1018,8 @@ function runProcessing() {
 
     const logs = [];
     const nameDict = {};
+    // بيانات المنطقة والجهاز الأصلية لكل موظف من الشيت المرفوع؛ تظل فارغة إذا لم توجد أعمدتها.
+    const employeeMeta = {};
 
     for (let i = headerIdx + 1; i < parsedRawRows.length; i++) {
         const r = parsedRawRows[i];
@@ -1033,6 +1035,11 @@ function runProcessing() {
         const rawState = /over\s*time\s*(in|out)/i.test(newStateValue) ? newStateValue : stateValue;
         const rawArea = colMap.area !== -1 ? String(r[colMap.area] || '').trim() : '';
         const rawDevice = colMap.device !== -1 ? String(r[colMap.device] || '').trim() : '';
+
+        // خذ أول قيمة أصلية غير فارغة لكل موظف، ولا تنشئ قيمة بديلة عند غياب العمود.
+        if (!employeeMeta[empId]) employeeMeta[empId] = { area: '', device: '' };
+        if (!employeeMeta[empId].area && rawArea) employeeMeta[empId].area = rawArea;
+        if (!employeeMeta[empId].device && rawDevice) employeeMeta[empId].device = rawDevice;
 
         const parsedDT = parseDateTimeFlexible(rawDate, rawTime);
         if (!parsedDT) continue;
@@ -1110,8 +1117,8 @@ function runProcessing() {
                         empId: log.empId,
                         empName: nameDict[log.empId] || log.rawName || log.empId,
                         date: shiftDate,
-                        deviceEntry: log.device,
-                        areaEntry: log.area,
+                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
+                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
                         entry: '',
                         exit: log.time24
                     });
@@ -1120,8 +1127,8 @@ function runProcessing() {
                         empId: log.empId,
                         empName: nameDict[log.empId] || log.rawName || log.empId,
                         date: shiftDate,
-                        deviceEntry: log.device,
-                        areaEntry: log.area,
+                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
+                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
                         entry: log.time24,
                         entryDt: log.dt,
                         exit: ''
@@ -1148,8 +1155,8 @@ function runProcessing() {
                         empId: log.empId,
                         empName: nameDict[log.empId] || log.rawName || log.empId,
                         date: shiftDate,
-                        deviceEntry: log.device,
-                        areaEntry: log.area,
+                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
+                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
                         entry: log.time24,
                         entryDt: log.dt,
                         exit: ''
@@ -1290,7 +1297,7 @@ function downloadExcel() {
     <Cell ss:StyleID="Header"><Data ss:Type="String">Employee Name</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Date</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Device Name (Entry)</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Area Name (Entry)</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Area Name</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Entry</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Exit</Data></Cell>
    </Row>`;
