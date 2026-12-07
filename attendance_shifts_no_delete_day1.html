@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>نظام الحضور والانصراف الذكي - قارئ الملفات الشامل</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         :root {
             --primary: #1e3a8a;
@@ -362,15 +363,22 @@ function processUploadedFile(file) {
             const bytes = new Uint8Array(buffer);
             parsedRawRows = [];
 
-            // 1. فحص التوقيع السحري للملف (Magic Bytes)
-            if (bytes.length >= 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) {
-                // ملف Excel ثنائي قديم (.xls - OLE2 / BIFF8)
-                parsedRawRows = parseBIFF8(bytes);
-            } else if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 0x03 && bytes[3] === 0x04) {
-                // ملف Excel حديث (.xlsx - ZIP XML)
-                parsedRawRows = await parseXLSX(bytes);
+            // قراءة Excel بواسطة SheetJS: يدعم XLS الثنائي (بما فيه تصدير أجهزة البصمة)
+            // و XLSX مع الحفاظ على ترتيب الأعمدة والقيم المعروضة.
+            const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B &&
+                          bytes[2] === 0x03 && bytes[3] === 0x04;
+            const isOle = bytes.length >= 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF &&
+                          bytes[2] === 0x11 && bytes[3] === 0xE0;
+            const isRawBiff = bytes.length >= 2 && bytes[0] === 0x09 && bytes[1] === 0x08;
+
+            if ((isZip || isOle || isRawBiff) && typeof XLSX !== 'undefined') {
+                const workbook = XLSX.read(bytes, { type: 'array', cellDates: false });
+                const firstSheet = workbook.SheetNames[0];
+                if (!firstSheet) throw new Error('ملف Excel لا يحتوي على أوراق عمل');
+                parsedRawRows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], {
+                    header: 1, raw: false, defval: '', blankrows: false
+                });
             } else {
-                // ملف نصي (CSV / TSV / HTML Table)
                 let text = decodeTextSmart(bytes);
                 if (text.toLowerCase().includes('<table') || text.toLowerCase().includes('<tr')) {
                     parsedRawRows = parseHTMLTable(text);
@@ -983,7 +991,7 @@ function runProcessing() {
 
     // البحث الذكي عن صف العناوين (Header Row)
     let headerIdx = -1;
-    let colMap = { id: -1, name: -1, date: -1, time: -1, state: -1, area: -1, device: -1 };
+    let colMap = { id: -1, name: -1, date: -1, time: -1, state: -1, newState: -1, area: -1, device: -1 };
 
     for (let i = 0; i < Math.min(15, parsedRawRows.length); i++) {
         const row = parsedRawRows[i].map(c => String(c || '').toLowerCase().trim());
@@ -996,6 +1004,7 @@ function runProcessing() {
             colMap.name = row.findIndex(c => c === 'first name' || c === 'name' || c === 'employee name');
             colMap.date = row.findIndex(c => c === 'date');
             colMap.state = row.findIndex(c => c === 'punch state' || c === 'state' || c === 'status');
+            colMap.newState = row.findIndex(c => c === 'new state' || c === 'newstate');
             colMap.area = row.findIndex(c => c === 'area name' || c === 'area' || c === 'department');
             colMap.device = row.findIndex(c => c === 'device name' || c === 'device');
             break;
@@ -1018,7 +1027,10 @@ function runProcessing() {
         const rawName = colMap.name !== -1 ? String(r[colMap.name] || '').trim() : '';
         const rawDate = colMap.date !== -1 ? String(r[colMap.date] || '').trim() : '';
         const rawTime = colMap.time !== -1 ? String(r[colMap.time] || '').trim() : '';
-        const rawState = colMap.state !== -1 ? String(r[colMap.state] || '').trim() : '';
+        const stateValue = colMap.state !== -1 ? String(r[colMap.state] || '').trim() : '';
+        const newStateValue = colMap.newState !== -1 ? String(r[colMap.newState] || '').trim() : '';
+        // حالات أجهزة ZKTeco: C/In و C/Out، مع دعم OverTime In/Out
+        const rawState = /over\s*time\s*(in|out)/i.test(newStateValue) ? newStateValue : stateValue;
         const rawArea = colMap.area !== -1 ? String(r[colMap.area] || '').trim() : '';
         const rawDevice = colMap.device !== -1 ? String(r[colMap.device] || '').trim() : '';
 
@@ -1160,16 +1172,14 @@ function runProcessing() {
     renderTable();
 }
 
-function formatTime12Hour(time) {
-    if (!time) return '';
-    const match = String(time).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/);
-    if (!match) return String(time);
-    let hour = Number(match[1]);
-    const minute = match[2];
-    const second = match[3];
-    const suffix = hour >= 12 ? 'PM' : 'AM';
-    hour = hour % 12 || 12;
-    return `${hour}:${minute}${second ? ':' + second : ''} ${suffix}`;
+function formatTime12(value) {
+    if (!value) return '';
+    const m = String(value).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/);
+    if (!m) return value;
+    let h = Number(m[1]);
+    const suffix = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, '0')}:${m[2]} ${suffix}`;
 }
 
 function renderTable() {
@@ -1190,8 +1200,8 @@ function renderTable() {
             <td>${escapeHtml(rec.date)}</td>
             <td>${escapeHtml(rec.deviceEntry || '-')}</td>
             <td>${escapeHtml(rec.areaEntry || '-')}</td>
-            <td class="entry-cell">${escapeHtml(formatTime12Hour(rec.entry) || '-')}</td>
-            <td class="${rec.exit ? 'exit-cell' : 'missing-cell'}">${escapeHtml(rec.exit ? formatTime12Hour(rec.exit) : 'لم يسجل خروج')}</td>
+            <td class="entry-cell">${escapeHtml(formatTime12(rec.entry) || '-')}</td>
+            <td class="${rec.exit ? 'exit-cell' : 'missing-cell'}">${escapeHtml(formatTime12(rec.exit) || 'لم يسجل خروج')}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -1267,8 +1277,8 @@ function downloadExcel() {
     <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(r.date)}</Data></Cell>
     <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(r.deviceEntry)}</Data></Cell>
     <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(r.areaEntry)}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(formatTime12Hour(r.entry))}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(formatTime12Hour(r.exit))}</Data></Cell>
+    <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(formatTime12(r.entry))}</Data></Cell>
+    <Cell ss:StyleID="Cell"><Data ss:Type="String">${escapeHtml(formatTime12(r.exit))}</Data></Cell>
    </Row>`;
     });
 
