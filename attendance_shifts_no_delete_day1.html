@@ -1163,6 +1163,32 @@ function runProcessing() {
         }
     }
 
+    // منع تكرار نفس اليوم للموظف: دمج أي سجلات لها نفس الكود ونفس التاريخ
+    // مع الاحتفاظ بأول حضور وآخر خروج، وعدم فقد الخروج المنفرد.
+    const dailyMap = new Map();
+    finalRecords.forEach(rec => {
+        const key = `${rec.empId}__${rec.date}`;
+        if (!dailyMap.has(key)) {
+            dailyMap.set(key, { ...rec });
+            return;
+        }
+
+        const current = dailyMap.get(key);
+
+        // الاحتفاظ بأول وقت حضور مسجل في اليوم
+        if (rec.entry && (!current.entry || rec.entry < current.entry)) {
+            current.entry = rec.entry;
+            if (rec.deviceEntry) current.deviceEntry = rec.deviceEntry;
+            if (rec.areaEntry) current.areaEntry = rec.areaEntry;
+        }
+
+        // الاحتفاظ بآخر وقت خروج مسجل في اليوم، بما فيه الخروج المنفرد
+        if (rec.exit && (!current.exit || rec.exit > current.exit)) {
+            current.exit = rec.exit;
+        }
+    });
+    finalRecords = Array.from(dailyMap.values());
+
     // ترتيب الجدول النهائي بالتاريخ الأحدث ثم رقم الموظف
     finalRecords.sort((a, b) => {
         if (a.date !== b.date) return b.date.localeCompare(a.date);
