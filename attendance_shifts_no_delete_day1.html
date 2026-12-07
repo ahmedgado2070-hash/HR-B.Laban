@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام الحضور والانصراف </title>
+    <title>نظام الحضور والانصراف</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         :root {
@@ -1207,12 +1207,13 @@ function runProcessing() {
 
 function formatTime12(value) {
     if (!value) return '';
-    const m = String(value).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/);
+    const m = String(value).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
     if (!m) return value;
     let h = Number(m[1]);
     const suffix = h >= 12 ? 'PM' : 'AM';
     h = h % 12 || 12;
-    return `${String(h).padStart(2, '0')}:${m[2]} ${suffix}`;
+    const seconds = m[3] || '00';
+    return `${String(h).padStart(2, '0')}:${m[2]}:${seconds} ${suffix}`;
 }
 
 function renderTable() {
