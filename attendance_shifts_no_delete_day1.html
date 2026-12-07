@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام الحضور والانصراف</title>
+    <title>نظام الحضور والانصراف الذكي - قارئ الملفات الشامل</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         :root {
@@ -923,6 +923,14 @@ function timeToMinutes(t) {
     return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
 }
 
+// تنسيق التاريخ بالتوقيت المحلي لتجنب رجوع يوم إضافي بسبب toISOString وفرق التوقيت.
+function formatLocalDateISO(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 function parseDateTimeFlexible(datePart, timePart) {
     let dStr = (datePart || '').trim();
     let tStr = (timePart || '').trim();
@@ -1093,25 +1101,32 @@ function runProcessing() {
 
         let activeShift = null;
 
+        // عدد البصمات لكل موظف في كل تاريخ فعلي بعد إزالة التكرار.
+        // قاعدة ترحيل بصمة ما قبل 04:00 تنطبق فقط إذا كانت بصمة وحيدة في ذلك التاريخ.
+        const punchesPerDate = new Map();
+        cleanLogs.forEach(item => {
+            punchesPerDate.set(item.isoDate, (punchesPerDate.get(item.isoDate) || 0) + 1);
+        });
+
         cleanLogs.forEach(log => {
             const minsOfDay = log.dt.getHours() * 60 + log.dt.getMinutes();
             const isOut = log.state.includes('out');
+            const isSinglePunchOnDate = punchesPerDate.get(log.isoDate) === 1;
 
-            // تحديد تاريخ الوردية:
-            // إذا كانت البصمة فجراً قبل حد منتصف الليل (04:00 فجراً)، تُنسب لوردية اليوم السابق
+            // ترحيل البصمة قبل 04:00 لليوم السابق فقط إذا كانت البصمة الوحيدة للموظف في هذا التاريخ.
             let shiftDate = log.isoDate;
-            if (minsOfDay < midnightInMins) {
+            if (minsOfDay < midnightInMins && isSinglePunchOnDate) {
                 const prev = new Date(log.dt);
                 prev.setDate(prev.getDate() - 1);
-                shiftDate = prev.toISOString().split('T')[0];
+                shiftDate = formatLocalDateISO(prev);
             }
 
             if (!activeShift) {
-                // إذا كانت أول بصمة في الملف هي خروج فجراً لوردية بدأت قبل فترة الشيت
-                if (isOut && minsOfDay < nightOutMaxMins) {
+                // اعتبارها خروجاً منفرداً لليوم السابق فقط إذا كانت البصمة الوحيدة في تاريخها.
+                if (isOut && minsOfDay < nightOutMaxMins && isSinglePunchOnDate) {
                     const prev = new Date(log.dt);
                     prev.setDate(prev.getDate() - 1);
-                    shiftDate = prev.toISOString().split('T')[0];
+                    shiftDate = formatLocalDateISO(prev);
 
                     finalRecords.push({
                         empId: log.empId,
