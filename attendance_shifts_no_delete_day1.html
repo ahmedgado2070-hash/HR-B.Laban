@@ -257,7 +257,7 @@
             <div class="settings-title">⚙️ إعدادات قواعد الورديات</div>
             <div class="form-row">
                 <div class="form-group">
-                    <label>بداية اليوم (قبل الشفت بساعة):</label>
+                    <label>بداية اليوم (حسب الوقت الذي تختاره):</label>
                     <input type="time" id="dayStartLimit" class="form-control" value="06:00">
                 </div>
                 <div class="form-group">
@@ -266,9 +266,9 @@
                 </div>
             </div>
             <div class="form-group">
-                <label>أقصى موعد لخروج شفت الليل (صباحاً):</label>
-                <input type="time" id="nightOutMaxLimit" class="form-control" value="10:30">
-                <div class="help-text">يربط خروج شفت الليل ومنتصف الليل (قبل 4 فجراً) بنفس الوردية حتى لو خرج الموظف صباحاً بعد بداية الشفت الأول.</div>
+                <label>أقصى موعد لخروج شفت الليل صباحاً (حسب اختيارك):</label>
+                <input type="time" id="nightOutMaxLimit" class="form-control" value="11:00">
+                <div class="help-text">يُستخدم الوقت الذي تحدده هنا كحد أقصى لربط خروج الصباح بدخول الوردية المسائية في اليوم السابق. كما تُستخدم بداية اليوم التي اخترتها بالأعلى في تحديد ترحيل الخروج؛ لا توجد ساعة ثابتة داخل قاعدة الربط.</div>
             </div>
             <button id="processBtn" class="btn btn-primary" onclick="runProcessing()" disabled>
                 ⚡ استخراج ومعالجة البيانات الآن
@@ -994,8 +994,9 @@ function parseDateTimeFlexible(datePart, timePart) {
 function runProcessing() {
     if (parsedRawRows.length < 2) return;
 
-    const midnightInMins = timeToMinutes(document.getElementById('midnightInLimit').value); // 04:00 = 240
-    const nightOutMaxMins = timeToMinutes(document.getElementById('nightOutMaxLimit').value); // 10:30 = 630
+    const midnightInMins = timeToMinutes(document.getElementById('midnightInLimit').value); // الحد الذي يختاره المستخدم
+    const dayStartMins = timeToMinutes(document.getElementById('dayStartLimit').value); // بداية اليوم المختارة من الإعدادات، وليست قيمة ثابتة
+    const nightOutMaxMins = timeToMinutes(document.getElementById('nightOutMaxLimit').value); // أقصى موعد خروج صباحي يختاره المستخدم، وليس قيمة ثابتة
 
     // البحث الذكي عن صف العناوين (Header Row)
     let headerIdx = -1;
@@ -1039,8 +1040,20 @@ function runProcessing() {
         const rawTime = colMap.time !== -1 ? String(r[colMap.time] || '').trim() : '';
         const stateValue = colMap.state !== -1 ? String(r[colMap.state] || '').trim() : '';
         const newStateValue = colMap.newState !== -1 ? String(r[colMap.newState] || '').trim() : '';
-        // حالات أجهزة ZKTeco: C/In و C/Out، مع دعم OverTime In/Out
+        // حالات أجهزة البصمة: Check In/Out و C/In/Out و OverTime In/Out.
+        // نعتمد New State فقط عندما يحتوي صراحةً على حالة إضافية معروفة.
         const rawState = /over\s*time\s*(in|out)/i.test(newStateValue) ? newStateValue : stateValue;
+        const normalizedState = rawState.toLowerCase().replace(/[\s\/_-]+/g, ' ').trim();
+        const isOvertime = /over\s*time/i.test(rawState) || /over\s*time/i.test(newStateValue);
+        let punchType = '';
+        if (/^(check )?in$/.test(normalizedState) || /^c in$/.test(normalizedState) || /^overtime in$/.test(normalizedState) || /^over time in$/.test(normalizedState) || /\bin\b/.test(normalizedState) && /over\s*time/.test(rawState.toLowerCase())) {
+            punchType = 'in';
+        } else if (/^(check )?out$/.test(normalizedState) || /^c out$/.test(normalizedState) || /^overtime out$/.test(normalizedState) || /^over time out$/.test(normalizedState) || /\bout\b/.test(normalizedState) && /over\s*time/.test(rawState.toLowerCase())) {
+            punchType = 'out';
+        } else {
+            // تجاهل السجل إذا كانت State فارغة أو غير معروفة؛ لا نفترض أنها دخول.
+            continue;
+        }
         const rawArea = colMap.area !== -1 ? String(r[colMap.area] || '').trim() : '';
         const rawDevice = colMap.device !== -1 ? String(r[colMap.device] || '').trim() : '';
 
@@ -1063,7 +1076,8 @@ function runProcessing() {
             isoDate: parsedDT.isoDate,
             time24: parsedDT.time24,
             dt: parsedDT.dt,
-            state: rawState.toLowerCase(),
+            state: punchType,
+            isOvertime,
             area: rawArea,
             device: rawDevice
         });
@@ -1074,7 +1088,8 @@ function runProcessing() {
         return;
     }
 
-    // تجميع السجلات لكل موظف
+    // تجميع السجلات حسب يوم العمل الفعلي، وليس التاريخ التقويمي فقط.
+    // أي بصمة قبل بداية اليوم المختارة تُنسب إلى يوم العمل السابق، سواء كانت IN أو OUT.
     const byEmp = {};
     logs.forEach(item => {
         if (!byEmp[item.empId]) byEmp[item.empId] = [];
@@ -1084,129 +1099,136 @@ function runProcessing() {
     finalRecords = [];
 
     for (const empId in byEmp) {
-        const empLogs = byEmp[empId];
-        // ترتيب تصاعدي زمنياً
-        empLogs.sort((a, b) => a.dt - b.dt);
+        const empLogs = byEmp[empId].sort((a, b) => a.dt - b.dt);
 
-        // تنقية البصمات المكررة في أقل من دقيقتين
+        // إزالة التكرار المتقارب جداً مع الحفاظ على حالة البصمة الأصلية.
         const cleanLogs = [];
-        for (let i = 0; i < empLogs.length; i++) {
-            if (i === 0) {
-                cleanLogs.push(empLogs[i]);
-            } else {
-                const diffMins = (empLogs[i].dt - cleanLogs[cleanLogs.length - 1].dt) / 60000;
-                if (diffMins > 2) cleanLogs.push(empLogs[i]);
+        for (const item of empLogs) {
+            const previous = cleanLogs[cleanLogs.length - 1];
+            if (!previous || (item.dt - previous.dt) / 60000 > 2) {
+                cleanLogs.push({ ...item });
             }
         }
 
-        let activeShift = null;
+        // تصحيح نسيان تغيير وضع الجهاز:
+        // إذا تكررت نفس الحالة (دخول/دخول أو خروج/خروج) وكان الفاصل 8 ساعات أو أكثر،
+        // تُعامل البصمة الثانية كالحالة العكسية. أما OverTime In/Out الصريحة
+        // فتظل باتجاهها المكتوب في الملف ولا يتم قلبها.
+        for (let i = 1; i < cleanLogs.length; i++) {
+            const previous = cleanLogs[i - 1];
+            const current = cleanLogs[i];
+            const gapHours = (current.dt - previous.dt) / 3600000;
+            if (current.state === previous.state && gapHours >= 8 && !current.isOvertime) {
+                current.state = current.state === 'in' ? 'out' : 'in';
+                current.stateAutoCorrected = true;
+            }
+        }
 
-        // عدد البصمات لكل موظف في كل تاريخ فعلي بعد إزالة التكرار.
-        // قاعدة ترحيل بصمة ما قبل 04:00 تنطبق فقط إذا كانت بصمة وحيدة في ذلك التاريخ.
+        // حفظ بصمات الدخول التي بدأت بعد بداية يوم العمل المختارة.
+        // لا نفترض وقتاً ثابتاً لبداية الشفت؛ نستخدم إعداد المستخدم وتاريخ البصمة الفعلي.
+        const eveningEntriesByDate = new Map();
+        cleanLogs.forEach(item => {
+            const mins = item.dt.getHours() * 60 + item.dt.getMinutes();
+            if (item.state === 'in' && mins >= dayStartMins) {
+                if (!eveningEntriesByDate.has(item.isoDate)) eveningEntriesByDate.set(item.isoDate, []);
+                eveningEntriesByDate.get(item.isoDate).push(item);
+            }
+        });
+
+        // عدد البصمات في كل تاريخ تقويمي؛ نحتاجه لتطبيق قاعدة البصمة المنفردة فقط.
         const punchesPerDate = new Map();
         cleanLogs.forEach(item => {
             punchesPerDate.set(item.isoDate, (punchesPerDate.get(item.isoDate) || 0) + 1);
         });
 
+        // إسناد البصمات إلى يوم العمل بربط ذكي بين الدخول والخروج:
+        // 1) خروج اليوم التالي يُربط بدخول اليوم السابق إذا وقع ضمن أقصى موعد الخروج الذي اختاره المستخدم،
+        //    حتى لو كان الخروج بعد بداية اليوم المختارة.
+        // 2) بصمات الدخول المبكرة تُلحق بالوردية السابقة عند وجود دخول سابق لها.
+        // 3) إذا لم توجد وردية سابقة، لا نُرحّل بسبب التوقيت إلا البصمة الوحيدة قبل حد البصمة المنفردة.
+        const workdayGroups = new Map();
         cleanLogs.forEach(log => {
-            const minsOfDay = log.dt.getHours() * 60 + log.dt.getMinutes();
-            const isOut = log.state.includes('out');
-            const isSinglePunchOnDate = punchesPerDate.get(log.isoDate) === 1;
+            const mins = log.dt.getHours() * 60 + log.dt.getMinutes();
+            let workDate = log.isoDate;
+            const prev = new Date(log.dt);
+            prev.setDate(prev.getDate() - 1);
+            const prevDate = formatLocalDateISO(prev);
+            const isSinglePunch = punchesPerDate.get(log.isoDate) === 1;
 
-            // ترحيل البصمة قبل 04:00 لليوم السابق فقط إذا كانت البصمة الوحيدة للموظف في هذا التاريخ.
-            let shiftDate = log.isoDate;
-            if (minsOfDay < midnightInMins && isSinglePunchOnDate) {
-                const prev = new Date(log.dt);
-                prev.setDate(prev.getDate() - 1);
-                shiftDate = formatLocalDateISO(prev);
+            const previousDayEntries = eveningEntriesByDate.get(prevDate) || [];
+            // نختار آخر دخول مسائي فعلي في اليوم السابق قبل بصمة الخروج الحالية.
+            const previousShiftEntry = previousDayEntries
+                .filter(entry => entry.dt < log.dt)
+                .sort((a, b) => b.dt - a.dt)[0] || null;
+            const hasPreviousShiftEntry = !!previousShiftEntry;
+            // لا يشترط أن يكون الخروج قبل بداية اليوم؛ يكفي أن يكون في/قبل
+            // أقصى موعد خروج صباحي الذي حدده المستخدم، مع وجود دخول مسائي في اليوم السابق.
+            const isWithinSelectedNightExitWindow =
+                mins <= nightOutMaxMins;
+
+            // مثال: دخول 05-12-2026 الساعة 07:56 PM وخروج 06-12-2026
+            // الساعة 07:31 AM يُسجلان في يوم العمل 05-12-2026 إذا كان
+            // 07:31 AM لا يتجاوز أقصى موعد خروج صباحي المحدد.
+            // هذا الربط يعمل حتى لو كانت 07:31 AM بعد بداية اليوم المختارة.
+            if (log.state === 'out' && hasPreviousShiftEntry && isWithinSelectedNightExitWindow) {
+                workDate = prevDate;
+            } else if (log.state === 'in' && hasPreviousShiftEntry && mins < dayStartMins) {
+                // بصمة دخول مبكرة في اليوم التالي تُلحق بيوم الوردية السابقة، مع بقاء نوعها Check In.
+                workDate = prevDate;
+            } else if (isSinglePunch && mins < dayStartMins) {
+                // من بعد 12:00 منتصف الليل وحتى بداية اليوم المختارة:
+                // تُرحّل البصمة لليوم السابق بشرط أن تكون البصمة الوحيدة في تاريخها.
+                workDate = prevDate;
             }
 
-            if (!activeShift) {
-                // اعتبارها خروجاً منفرداً لليوم السابق فقط إذا كانت البصمة الوحيدة في تاريخها.
-                if (isOut && minsOfDay < nightOutMaxMins && isSinglePunchOnDate) {
-                    const prev = new Date(log.dt);
-                    prev.setDate(prev.getDate() - 1);
-                    shiftDate = formatLocalDateISO(prev);
-
-                    finalRecords.push({
-                        empId: log.empId,
-                        empName: nameDict[log.empId] || log.rawName || log.empId,
-                        date: shiftDate,
-                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
-                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
-                        entry: '',
-                        exit: log.time24
-                    });
-                } else {
-                    activeShift = {
-                        empId: log.empId,
-                        empName: nameDict[log.empId] || log.rawName || log.empId,
-                        date: shiftDate,
-                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
-                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
-                        entry: log.time24,
-                        entryDt: log.dt,
-                        exit: ''
-                    };
-                }
-            } else {
-                const hoursDiff = (log.dt - activeShift.entryDt) / 3600000;
-                const entryHour = activeShift.entryDt.getHours();
-                // شفت مسائي أو منتصف الليل (دخول من 2 ظهراً حتى قبل 4 فجراً)
-                const isNightShift = (entryHour >= 14 || entryHour < 4);
-
-                if (isOut && hoursDiff <= 16.5) {
-                    // ربط الخروج بنفس الوردية (حتى لو خرج صباحاً بعد بداية الشفت الأول)
-                    activeShift.exit = log.time24;
-                    finalRecords.push(activeShift);
-                    activeShift = null;
-                } else if (!isOut && !isNightShift && log.isoDate === activeShift.date && hoursDiff <= 15) {
-                    // في حال بصم الموظف مرتين في نفس اليوم دون اختيار زر الخروج
-                    activeShift.exit = log.time24;
-                } else {
-                    // إغلاق الوردية السابقة وبدء وردية جديدة
-                    finalRecords.push(activeShift);
-                    activeShift = {
-                        empId: log.empId,
-                        empName: nameDict[log.empId] || log.rawName || log.empId,
-                        date: shiftDate,
-                        deviceEntry: (employeeMeta[empId] && employeeMeta[empId].device) || '',
-                        areaEntry: (employeeMeta[empId] && employeeMeta[empId].area) || '',
-                        entry: log.time24,
-                        entryDt: log.dt,
-                        exit: ''
-                    };
-                }
-            }
+            if (!workdayGroups.has(workDate)) workdayGroups.set(workDate, []);
+            workdayGroups.get(workDate).push(log);
         });
 
-        if (activeShift) {
-            finalRecords.push(activeShift);
+        // لكل موظف/يوم عمل: أول Check In وآخر Check Out بعد تطبيق تصحيح الحالة عند تحقق شرط 8 ساعات.
+        // بصمات Check In الإضافية أثناء الوردية لا تفتح وردية جديدة ولا تستبدل أول دخول.
+        for (const [workDate, dayLogs] of workdayGroups.entries()) {
+            dayLogs.sort((a, b) => a.dt - b.dt);
+            const firstIn = dayLogs.find(item => item.state === 'in') || null;
+            const outs = dayLogs.filter(item => item.state === 'out');
+            let lastOut = null;
+
+            if (outs.length) {
+                // المطلوب: أول Check In وآخر Check Out حسب التوقيت داخل يوم العمل،
+                // دون إسقاط آخر خروج لمجرد أنه لا يطابق شرط الترتيب بعد أول دخول.
+                lastOut = outs[outs.length - 1];
+            }
+
+            // لا ننشئ صفاً فارغاً إذا لم يوجد دخول أو خروج صالح.
+            if (!firstIn && !lastOut) continue;
+
+            const meta = employeeMeta[empId] || { area: '', device: '' };
+            const sourceForMeta = firstIn || lastOut;
+            finalRecords.push({
+                empId,
+                empName: nameDict[empId] || sourceForMeta.rawName || empId,
+                date: workDate,
+                deviceEntry: (firstIn && firstIn.device) || meta.device || '',
+                areaEntry: (firstIn && firstIn.area) || meta.area || '',
+                entry: firstIn ? firstIn.time24 : '',
+                exit: lastOut ? lastOut.time24 : ''
+            });
         }
     }
 
-    // منع تكرار نفس اليوم للموظف: دمج أي سجلات لها نفس الكود ونفس التاريخ
-    // مع الاحتفاظ بأول حضور وآخر خروج، وعدم فقد الخروج المنفرد.
+    // ضمان عدم تكرار الموظف في نفس يوم العمل.
+    // تم اختيار أول دخول وآخر خروج زمنياً قبل هذه المرحلة، فلا نقارن أوقاتاً كنصوص.
     const dailyMap = new Map();
     finalRecords.forEach(rec => {
         const key = `${rec.empId}__${rec.date}`;
         if (!dailyMap.has(key)) {
             dailyMap.set(key, { ...rec });
-            return;
-        }
-
-        const current = dailyMap.get(key);
-
-        // الاحتفاظ بأول وقت حضور مسجل في اليوم
-        if (rec.entry && (!current.entry || rec.entry < current.entry)) {
-            current.entry = rec.entry;
-            if (rec.deviceEntry) current.deviceEntry = rec.deviceEntry;
-            if (rec.areaEntry) current.areaEntry = rec.areaEntry;
-        }
-
-        // الاحتفاظ بآخر وقت خروج مسجل في اليوم، بما فيه الخروج المنفرد
-        if (rec.exit && (!current.exit || rec.exit > current.exit)) {
-            current.exit = rec.exit;
+        } else {
+            const current = dailyMap.get(key);
+            if (!current.entry && rec.entry) current.entry = rec.entry;
+            if (rec.exit) current.exit = rec.exit;
+            if (!current.deviceEntry && rec.deviceEntry) current.deviceEntry = rec.deviceEntry;
+            if (!current.areaEntry && rec.areaEntry) current.areaEntry = rec.areaEntry;
         }
     });
     finalRecords = Array.from(dailyMap.values());
