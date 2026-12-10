@@ -15,39 +15,58 @@
     }).join("");
   }
 
-  const STORAGE_KEY = "smart_attendance_branches_v8";
+  const STORAGE_KEY = "smart_attendance_branches_v9";
 
   const FALLBACK_BRANCHES = {
-    "Blaban Kafr Elshikh": "09:00:00",
-    "Blaban Maadi": "09:00:00",
-    "Blaban Hdayaq ALAhram": "09:00:00",
-    "Blaban Raml New": "09:00:00",
-    "Blaban Gesr Suez": "09:00:00",
-    "Blaban Tajmoaa 2": "09:00:00",
-    "Blaban Khosos": "09:00:00",
-    "Blaban Bitash": "09:00:00",
-    "Blaban Helwan": "09:00:00",
-    "Kunafa Maryotya": "09:00:00",
-    "Central Administration": "09:00:00",
-    "Tajmoaa Factory 1-1 - Cairo": "06:00:00",
-    "Tajmoaa Factory 1-2 - New Cairo": "06:00:00",
-    "EL-Obour Factory 1 New": "06:00:00",
-    "Tajmoaa Factory 1-4 - Cairo": "06:00:00",
-    "Kunafa Factory": "06:00:00",
-    "Factory 10th Ramadan 1-2": "06:00:00",
-    "EL-Obour Factory 3 - Cairo": "06:00:00",
-    "Tajmoaa Factory 1-3 - Cairo": "06:00:00",
-    "Factory 10th Ramadan 1": "06:00:00",
-    "Matroh Factory": "06:00:00"
+    'Blaban Kafr Elshikh': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Maadi': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Hdayaq ALAhram': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Raml New': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Gesr Suez': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Tajmoaa 2': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Khosos': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Bitash': { startTime: "09:00:00", shiftType: "variable" },
+    'Blaban Helwan': { startTime: "09:00:00", shiftType: "variable" },
+    'Kunafa Maryotya': { startTime: "09:00:00", shiftType: "variable" },
+    'Central Administration': { startTime: "09:00:00", shiftType: "fixed" },
+    'HR Department - Delta': { startTime: "09:00:00", shiftType: "fixed" },
+    'HR Branch Alex': { startTime: "09:00:00", shiftType: "fixed" },
+    'HR Department': { startTime: "09:00:00", shiftType: "fixed" },
+    'IT Department - Alex': { startTime: "09:00:00", shiftType: "fixed" },
+    'HR Cairo Transfer': { startTime: "09:00:00", shiftType: "fixed" },
+    'Tajmoaa Factory 1-1 - Cairo': { startTime: "06:00:00", shiftType: "variable" },
+    'Tajmoaa Factory 1-2 - New Cairo': { startTime: "06:00:00", shiftType: "variable" },
+    'EL-Obour Factory 1 New': { startTime: "06:00:00", shiftType: "variable" },
+    'Tajmoaa Factory 1-4 - Cairo': { startTime: "06:00:00", shiftType: "variable" },
+    'Kunafa Factory': { startTime: "06:00:00", shiftType: "variable" },
+    'Factory 10th Ramadan 1-2': { startTime: "06:00:00", shiftType: "variable" },
+    'EL-Obour Factory 3 - Cairo': { startTime: "06:00:00", shiftType: "variable" },
+    'Tajmoaa Factory 1-3 - Cairo': { startTime: "06:00:00", shiftType: "variable" },
+    'Factory 10th Ramadan 1': { startTime: "06:00:00", shiftType: "variable" },
+    'Matroh Factory': { startTime: "06:00:00", shiftType: "variable" }
   };
 
   let activeBranchesMap = Object.assign({}, FALLBACK_BRANCHES);
   try {
     const cached = localStorage.getItem(STORAGE_KEY);
     if (cached) {
-      activeBranchesMap = Object.assign(activeBranchesMap, JSON.parse(cached));
+      const cachedMap = JSON.parse(cached);
+      Object.keys(cachedMap || {}).forEach(function (name) {
+        activeBranchesMap[name] = normalizeBranchConfig(cachedMap[name]);
+      });
     }
   } catch (e) {}
+
+  function normalizeBranchConfig(value) {
+    if (typeof value === "string") {
+      return { startTime: normalizeTimeFormat(value), shiftType: "variable" };
+    }
+    const v = value || {};
+    return {
+      startTime: normalizeTimeFormat(v.startTime || v.shiftStart || v["Shift Start"] || "09:00:00"),
+      shiftType: String(v.shiftType || v.type || v["shiftType"] || "variable").trim().toLowerCase() === "fixed" ? "fixed" : "variable"
+    };
+  }
 
   function normalizeTimeFormat(t) {
     let s = String(t || "09:00:00").trim();
@@ -68,72 +87,73 @@
   }
 
   function getBranchesMap() {
-    return Object.assign({}, activeBranchesMap);
+    const out = {};
+    Object.keys(activeBranchesMap).forEach(function (name) {
+      out[name] = normalizeBranchConfig(activeBranchesMap[name]);
+    });
+    return out;
   }
 
-  function getBranchStartSeconds(deviceName, areaName) {
+  function findBranchConfig(deviceName, areaName) {
     const map = getBranchesMap();
-    const candidates = [deviceName, areaName]
-      .map(function (v) { return String(v || "").trim(); })
-      .filter(Boolean);
-
+    const candidates = [deviceName, areaName].map(function (v) { return String(v || "").trim(); }).filter(Boolean);
+    const entries = Object.entries(map);
     for (let i = 0; i < candidates.length; i++) {
-      const cand = candidates[i];
-      if (map[cand]) return timeStrToSeconds(map[cand]);
-      const lowerCand = cand.toLowerCase();
-      const entries = Object.entries(map);
+      const cand = candidates[i], lowerCand = cand.toLowerCase();
+      if (map[cand]) return map[cand];
       for (let j = 0; j < entries.length; j++) {
-        if (entries[j][0].toLowerCase() === lowerCand) {
-          return timeStrToSeconds(entries[j][1]);
-        }
+        if (entries[j][0].toLowerCase() === lowerCand) return entries[j][1];
       }
       for (let j = 0; j < entries.length; j++) {
         const lk = entries[j][0].toLowerCase();
-        if (lowerCand.includes(lk) || lk.includes(lowerCand)) {
-          return timeStrToSeconds(entries[j][1]);
-        }
+        if (lowerCand.includes(lk) || lk.includes(lowerCand)) return entries[j][1];
       }
     }
-
     const combined = candidates.join(" ").toLowerCase();
-    if (combined.includes("factory") || combined.includes("مصنع")) {
-      return 6 * 3600;
-    }
-    return 9 * 3600;
+    return { startTime: (combined.includes("factory") || combined.includes("مصنع")) ? "06:00:00" : "09:00:00", shiftType: "variable" };
+  }
+
+  function getBranchStartSeconds(deviceName, areaName) {
+    return timeStrToSeconds(findBranchConfig(deviceName, areaName).startTime);
+  }
+
+  function getBranchShiftType(deviceName, areaName) {
+    return findBranchConfig(deviceName, areaName).shiftType;
   }
 
   function parseWorkbookToBranches(arrayBuffer) {
-    if (typeof XLSX === "undefined") {
-      throw new Error("مكتبة قراءة الإكسيل XLSX غير محملة.");
-    }
-    const wb = XLSX.read(arrayBuffer, { type: "array" });
-    const sheetName = wb.SheetNames[0];
-    const sheet = wb.Sheets[sheetName];
+    if (typeof XLSX === "undefined") throw new Error("مكتبة قراءة الإكسيل XLSX غير محملة.");
+    const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
     const parsedMap = {};
+    if (!rows.length) return parsedMap;
 
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      if (!r || r.length === 0) continue;
-      const col0 = String(r[0] ?? "").trim();
-      const col1 = r[1];
-      if (!col0) continue;
-      const lower0 = col0.toLowerCase();
-      if (i === 0 && (lower0.includes("branch") || lower0.includes("device") || lower0.includes("الفرع") || lower0.includes("name"))) {
-        continue;
-      }
+    let nameCol = 0, timeCol = 1, typeCol = 2, headerRow = -1;
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const h = (rows[i] || []).map(v => String(v || "").toLowerCase().replace(/[\s_\-]/g, ""));
+      const n = h.findIndex(v => v.includes("branchname") || v === "branch" || v.includes("devicename") || v.includes("اسم"));
+      const t = h.findIndex(v => v.includes("shiftstart") || v.includes("starttime") || v.includes("بداية"));
+      const s = h.findIndex(v => v.includes("shifttype") || v === "type" || v.includes("نوع"));
+      if (n >= 0 || t >= 0 || s >= 0) { headerRow = i; nameCol = n >= 0 ? n : 0; timeCol = t >= 0 ? t : 1; typeCol = s >= 0 ? s : 2; break; }
+    }
+
+    for (let i = headerRow + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const name = String(r[nameCol] ?? "").trim();
+      if (!name) continue;
+      const rawTime = r[timeCol];
       let timeStr = "09:00:00";
-      if (typeof col1 === "number") {
-        const frac = col1 >= 1 ? (col1 - Math.floor(col1)) : col1;
-        const totalSecs = Math.round(frac * 86400);
-        const hh = String(Math.floor(totalSecs / 3600) % 24).padStart(2, "0");
-        const mm = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, "0");
-        const ss = String(totalSecs % 60).padStart(2, "0");
-        timeStr = hh + ":" + mm + ":" + ss;
-      } else if (String(col1 ?? "").trim() !== "") {
-        timeStr = normalizeTimeFormat(col1);
+      if (typeof rawTime === "number") {
+        const totalSecs = Math.round((rawTime - Math.floor(rawTime)) * 86400);
+        timeStr = [Math.floor(totalSecs / 3600) % 24, Math.floor((totalSecs % 3600) / 60), totalSecs % 60].map(v => String(v).padStart(2, "0")).join(":");
+      } else if (rawTime instanceof Date && !isNaN(rawTime.getTime())) {
+        timeStr = [rawTime.getHours(), rawTime.getMinutes(), rawTime.getSeconds()].map(v => String(v).padStart(2, "0")).join(":");
+      } else if (String(rawTime ?? "").trim()) {
+        timeStr = normalizeTimeFormat(rawTime);
       }
-      parsedMap[col0] = timeStr;
+      const shiftType = String(r[typeCol] || "variable").trim().toLowerCase() === "fixed" ? "fixed" : "variable";
+      parsedMap[name] = { startTime: timeStr, shiftType: shiftType };
     }
     return parsedMap;
   }
@@ -211,12 +231,13 @@
     return getBranchesMap();
   }
 
-  async function saveBranchToGitHubAuto(branchName, shiftStart) {
+  async function saveBranchToGitHubAuto(branchName, shiftStart, shiftType) {
     const cleanName = String(branchName || "").trim();
     if (!cleanName) {
       throw new Error("يرجى إدخال اسم الفرع أو الجهاز.");
     }
     const formattedTime = normalizeTimeFormat(shiftStart);
+    const formattedType = String(shiftType || "variable").toLowerCase() === "fixed" ? "fixed" : "variable";
 
     let currentSha = null;
     let mergedMap = Object.assign({}, activeBranchesMap);
@@ -235,16 +256,17 @@
       }
     }
 
-    mergedMap[cleanName] = formattedTime;
+    mergedMap[cleanName] = { startTime: formattedTime, shiftType: formattedType };
 
-    const sheetRows = [["Branch Name", "Shift Start"]];
+    const sheetRows = [["Branch Name", "Shift Start", "shiftType"]];
     Object.entries(mergedMap).forEach(function (entry) {
-      sheetRows.push([entry[0], entry[1]]);
+      const cfg = normalizeBranchConfig(entry[1]);
+      sheetRows.push([entry[0], cfg.startTime, cfg.shiftType]);
     });
 
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(sheetRows);
-    ws["!cols"] = [{ wch: 36 }, { wch: 16 }];
+    ws["!cols"] = [{ wch: 36 }, { wch: 16 }, { wch: 16 }];
     XLSX.utils.book_append_sheet(wb, ws, "Branches");
 
     const outBuffer = XLSX.write(wb, { bookType: "xlsx", type: "array" });
@@ -285,6 +307,7 @@
 
   window.getBranchesMap = getBranchesMap;
   window.getBranchStartSeconds = getBranchStartSeconds;
+  window.getBranchShiftType = getBranchShiftType;
   window.timeStrToSeconds = timeStrToSeconds;
   window.loadBranchesFromGitHubExcel = loadBranchesFromGitHubExcel;
   window.saveBranchToGitHubAuto = saveBranchToGitHubAuto;

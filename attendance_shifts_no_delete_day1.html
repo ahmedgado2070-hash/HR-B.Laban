@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>نظام تحليل الحضور والانصراف الذكي</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="branches.js?v=8"></script>
-  <script src="algorithm.js?v=8"></script>
+  <script src="branches.js?v=9"></script>
+  <script src="algorithm.js?v=9"></script>
   <style>
     :root {
       --primary: #154c79;
@@ -264,6 +264,13 @@
     @media (max-width: 820px) {
       .stats { grid-template-columns: repeat(2, 1fr); }
     }
+    @media (max-width: 520px) {
+      .stats { grid-template-columns: 1fr; }
+      .container { padding: 0 10px; }
+      .header { padding: 18px; }
+      .toolbar { padding: 12px; }
+      .search-input { min-width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -271,9 +278,6 @@
     <div>
       <h1>نظام معالجة الحضور والانصراف الذكي</h1>
       <p>دمج البصمات المتعددة، معالجة الشفتات الليلية والصباحية، وتصحيح البصمات الوحيدة والمعكوسة تلقائياً</p>
-    </div>
-    <div class="header-actions">
-      <button class="btn btn-light" type="button" onclick="openAddBranchModal()">+ إضافة فرع جديد</button>
     </div>
   </header>
 
@@ -332,25 +336,6 @@
       </table>
     </section>
   </main>
-
-  <div class="modal-backdrop" id="branchModal">
-    <div class="modal">
-      <h2>إضافة فرع أو مصنع جديد</h2>
-      <div class="form-group">
-        <label for="newBranchName">اسم الفرع / الجهاز (مطابق لعمود Device Name)</label>
-        <input id="newBranchName" type="text" placeholder="مثال: Blaban New Branch" />
-      </div>
-      <div class="form-group">
-        <label for="newBranchTime">ميعاد بداية الشفت الرسمي (24 ساعة)</label>
-        <input id="newBranchTime" type="text" value="09:00:00" placeholder="09:00:00" />
-      </div>
-      <div id="branchModalMsg" class="modal-msg"></div>
-      <div class="modal-actions">
-        <button id="saveBranchBtn" class="btn btn-primary" type="button" onclick="handleSaveNewBranch()">حفظ أوتوماتيكي وتحديث</button>
-        <button class="btn btn-outline" type="button" onclick="closeAddBranchModal()">إلغاء</button>
-      </div>
-    </div>
-  </div>
 
   <script>
     let lastMatrix = null;
@@ -494,57 +479,6 @@
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Attendance");
       XLSX.writeFile(wb, "Processed_Attendance.xlsx");
-    }
-
-    function openAddBranchModal() {
-      document.getElementById("newBranchName").value = "";
-      document.getElementById("newBranchTime").value = "09:00:00";
-      const msgEl = document.getElementById("branchModalMsg");
-      msgEl.textContent = "";
-      msgEl.className = "modal-msg";
-      document.getElementById("branchModal").classList.add("open");
-    }
-
-    function closeAddBranchModal() {
-      document.getElementById("branchModal").classList.remove("open");
-    }
-
-    async function handleSaveNewBranch() {
-      const name = document.getElementById("newBranchName").value.trim();
-      const time = document.getElementById("newBranchTime").value.trim() || "09:00:00";
-      const msgEl = document.getElementById("branchModalMsg");
-      const btn = document.getElementById("saveBranchBtn");
-
-      if (!name) {
-        msgEl.textContent = "يرجى إدخال اسم الفرع أولاً.";
-        msgEl.className = "modal-msg err";
-        return;
-      }
-
-      btn.disabled = true;
-      msgEl.textContent = "جاري الحفظ والتحديث في branches.xlsx على GitHub...";
-      msgEl.className = "modal-msg";
-
-      try {
-        if (typeof window.saveBranchToGitHubAuto !== "function") {
-          throw new Error("ملف branches.js لم يتم تحديثه في المتصفح بعد، اضغط Ctrl + F5.");
-        }
-        await window.saveBranchToGitHubAuto(name, time);
-        updateBranchesCounter();
-        if (lastMatrix) {
-          reprocessCurrentMatrix();
-        }
-        msgEl.textContent = "تم حفظ الفرع وتحديث ملف branches.xlsx بنجاح!";
-        msgEl.className = "modal-msg ok";
-        setTimeout(function () {
-          closeAddBranchModal();
-        }, 900);
-      } catch (err) {
-        msgEl.textContent = "خطأ أثناء الحفظ: " + (err.message || err);
-        msgEl.className = "modal-msg err";
-      } finally {
-        btn.disabled = false;
-      }
     }
   </script>
 </body>
