@@ -1,485 +1,1118 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نظام تحليل الحضور والانصراف الذكي</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="branches.js?v=9"></script>
-  <script src="algorithm.js?v=9"></script>
-  <style>
-    :root {
-      --primary: #154c79;
-      --primary-hover: #0e3759;
-      --accent: #1d70b8;
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --danger: #dc2626;
-      --success: #15803d;
-      --warn-bg: #fffbeb;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-    }
-    .header {
-      background: linear-gradient(120deg, #102a43, #154c79 60%, #1d70b8);
-      color: #fff;
-      padding: 22px 28px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      box-shadow: 0 4px 14px rgba(16, 42, 67, 0.14);
-    }
-    .header h1 {
-      margin: 0 0 6px;
-      font-size: 21px;
-    }
-    .header p {
-      margin: 0;
-      font-size: 13px;
-      color: #dbeafe;
-    }
-    .header-actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      border: 0;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: 0.2s;
-    }
-    .btn-light {
-      background: rgba(255, 255, 255, 0.16);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-    }
-    .btn-light:hover { background: rgba(255, 255, 255, 0.26); }
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-    .btn-outline {
-      background: #fff;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .btn-outline:hover { background: #f8fafc; }
-    .btn-outline.active {
-      background: #fef3c7;
-      border-color: #f59e0b;
-      color: #92400e;
-    }
-    .btn-success {
-      background: var(--success);
-      color: #fff;
-    }
-    .btn-success:hover { background: #166534; }
-    .btn-success:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    .container {
-      max-width: 1320px;
-      margin: 22px auto;
-      padding: 0 20px;
-    }
-    .toolbar {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 18px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-    .toolbar-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-    .file-label {
-      background: var(--accent);
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .file-label:hover { background: #165b96; }
-    .file-name {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .search-input {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 14px;
-      font: inherit;
-      font-size: 13px;
-      min-width: 210px;
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--accent); }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px 18px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-    }
-    .stat-card span {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-    .stat-card strong {
-      font-size: 22px;
-      color: var(--primary);
-    }
-    .table-wrap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: auto;
-      max-height: 62vh;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      text-align: right;
-    }
-    thead th {
-      position: sticky;
-      top: 0;
-      background: #f1f5f9;
-      color: #0f172a;
-      font-weight: 700;
-      padding: 13px 14px;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-      z-index: 2;
-    }
-    tbody td {
-      padding: 11px 14px;
-      border-bottom: 1px solid #f1f5f9;
-      white-space: nowrap;
-    }
-    tbody tr:hover { background: #f8fafc; }
-    tbody tr.missing-row { background: var(--warn-bg); }
-    .empty-state {
-      text-align: center;
-      padding: 46px 20px;
-      color: var(--muted);
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.5);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 50;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 470px;
-      padding: 24px;
-      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
-    }
-    .modal h2 {
-      margin: 0 0 18px;
-      font-size: 18px;
-      color: var(--primary);
-    }
-    .form-group { margin-bottom: 14px; }
-    .form-group label {
-      display: block;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: #334155;
-    }
-    .form-group input {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font: inherit;
-      font-size: 13px;
-    }
-    .modal-msg {
-      font-size: 12px;
-      min-height: 18px;
-      margin: 8px 0 14px;
-    }
-    .modal-msg.err { color: var(--danger); }
-    .modal-msg.ok { color: var(--success); }
-    .modal-actions {
-      display: flex;
-      gap: 10px;
-      justify-content: flex-start;
-    }
-    @media (max-width: 820px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (max-width: 520px) {
-      .stats { grid-template-columns: 1fr; }
-      .container { padding: 0 10px; }
-      .header { padding: 18px; }
-      .toolbar { padding: 12px; }
-      .search-input { min-width: 100%; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام تحليل ومراجعة بصمات العاملين</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{font-family:Tahoma,Arial,sans-serif;background:#f1f5f9;margin:0;padding:18px;color:#1e293b}
+.container{max-width:1500px;margin:auto;background:#fff;padding:20px;border-radius:14px;box-shadow:0 3px 15px #0001}
+h2{text-align:center;color:#1d4ed8}
+.toolbar,.filters,.tabs{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:15px 0}
+button,input,select{padding:10px;border:1px solid #cbd5e1;border-radius:7px;font-size:14px}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer;font-weight:bold}
+button:hover{background:#1d4ed8}
+button.secondary{background:#475569}
+button.green{background:#15803d}
+button.orange{background:#c2410c}
+.tabs button{flex:1;min-width:160px;background:#64748b}
+.tabs button.active{background:#1d4ed8}
+.tab{display:none}
+.tab.active{display:block}
+.info{background:#eff6ff;color:#1e40af;padding:12px;border-radius:8px;margin:12px 0;line-height:1.8}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:15px 0}
+.stat{padding:14px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;text-align:center}
+.stat strong{display:block;font-size:24px;margin-top:7px}
+.table-wrap{overflow:auto;max-height:65vh;border:1px solid #e2e8f0;border-radius:8px}
+table{width:100%;border-collapse:collapse;min-width:1000px}
+th,td{padding:9px;border:1px solid #e2e8f0;text-align:center;white-space:nowrap}
+th{background:#1e40af;color:#fff;position:sticky;top:0;z-index:1}
+tr.single{background:#fee2e2!important}
+tr.overtime{background:#dbeafe!important}
+tr.excluded{opacity:.5;text-decoration:line-through}
+.status{padding:5px 8px;border-radius:5px;font-weight:bold}
+.status.red{background:#fecaca;color:#991b1b}
+.status.blue{background:#bfdbfe;color:#1e40af}
+.status.green{background:#bbf7d0;color:#166534}
+.punch-edit{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.punch-edit select,.punch-edit input{padding:6px;font-size:12px}
+.punch-edit input[type=time]{width:115px}
+.navigation{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc;padding:12px;border-radius:8px}
+#employeePosition{font-weight:bold;color:#1d4ed8}
+input[type=search]{min-width:220px}
+.small{font-size:11px;color:#475569;margin-top:4px}
+@media(max-width:600px){
+ body{padding:5px}
+ .container{padding:10px}
+ .toolbar>*{width:100%}
+}
+</style>
 </head>
+
 <body>
-  <header class="header">
-    <div>
-      <h1>نظام معالجة الحضور والانصراف الذكي</h1>
-      <p>دمج البصمات المتعددة، معالجة الشفتات الليلية والصباحية، وتصحيح البصمات الوحيدة والمعكوسة تلقائياً</p>
-    </div>
-  </header>
+<div class="container">
 
-  <main class="container">
-    <section class="toolbar">
-      <div class="toolbar-group">
-        <label class="file-label" for="excelInput">رفع شيت الحضور (Excel / CSV)</label>
-        <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" style="display:none" />
-        <span class="file-name" id="fileNameText">لم يتم اختيار ملف بعد</span>
-      </div>
+<h2>📋 نظام تحليل ومراجعة بصمات العاملين</h2>
 
-      <div class="toolbar-group">
-        <input id="searchCodeInput" class="search-input" type="text" placeholder="بحث بكود الموظف (مطابق تماماً)..." />
-        <button id="missingFilterBtn" class="btn btn-outline" type="button" onclick="toggleMissingFilter()">عرض الحالات الناقصة فقط</button>
-        <button id="exportBtn" class="btn btn-success" type="button" onclick="exportToExcel()" disabled>تصدير النتيجة Excel</button>
-      </div>
-    </section>
+<div class="info">
+ارفع ملف البصمات لمراجعة جميع الفروع، وتصحيح الدخول والخروج يدوياً قبل تصدير تقرير Excel النهائي.
+</div>
 
-    <section class="stats">
-      <div class="stat-card">
-        <span>عدد الفروع والمصانع المُحمّلة</span>
-        <strong id="statBranches">0</strong>
-      </div>
-      <div class="stat-card">
-        <span>إجمالي البصمات الخام المقروءة</span>
-        <strong id="statRaw">0</strong>
-      </div>
-      <div class="stat-card">
-        <span>إجمالي أيام الحضور الموحدة</span>
-        <strong id="statDays">0</strong>
-      </div>
-      <div class="stat-card">
-        <span>سجلات بدون دخول أو بدون خروج</span>
-        <strong id="statMissing">0</strong>
-      </div>
-    </section>
+<div class="toolbar">
+<input type="file" id="excelFile" accept=".xlsx,.xls,.xlsm">
+<label>بداية الشفت:</label>
+<input type="time" id="shiftStart" value="07:00">
+<label>حد الساعات الزائدة:</label>
+<input type="number" id="overtimeLimit" value="16" min="1" max="48" style="width:85px">
+<button onclick="analyze()">📥 تحميل وتحليل الملف</button>
+<button class="green" onclick="exportExcel()">⬇ تصدير Excel بعد المراجعة</button>
+</div>
 
-    <section class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Employee ID</th>
-            <th>First Name</th>
-            <th>Date</th>
-            <th>Area Name</th>
-            <th>Device Name</th>
-            <th>Entry</th>
-            <th>Exit</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody">
-          <tr>
-            <td colspan="7" class="empty-state">قم برفع ملف الإكسيل لبدء التحليل التلقائي وعرض النتائج هنا</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-  </main>
+<div class="stats">
+<div class="stat">عدد البصمات<strong id="totalPunches">0</strong></div>
+<div class="stat">عدد الموظفين<strong id="totalEmployees">0</strong></div>
+<div class="stat">سجلات بصمة واحدة<strong id="singleCount" style="color:#dc2626">0</strong></div>
+<div class="stat">سجلات ساعات زائدة<strong id="overCount" style="color:#2563eb">0</strong></div>
+<div class="stat">سجلات الحضور<strong id="totalRecords">0</strong></div>
+</div>
 
-  <script>
-    let lastMatrix = null;
-    let processedRows = [];
-    let filteredRows = [];
-    let showMissingOnly = false;
+<div class="tabs">
+<button class="active" onclick="showTab('attendance',this)">📊 تحليل الحضور والانصراف</button>
+<button onclick="showTab('punches',this)">🕒 جميع البصمات المرفوعة</button>
+</div>
 
-    function updateBranchesCounter() {
-      if (typeof window.getBranchesMap === "function") {
-        const count = Object.keys(window.getBranchesMap()).length;
-        document.getElementById("statBranches").textContent = count;
-      }
+<section id="attendance" class="tab active">
+<h3>📊 مراجعة الحضور والانصراف</h3>
+
+<div class="filters">
+<input type="search" id="searchAttendance" placeholder="بحث بكود الموظف..." oninput="currentEmployeeIndex=0;renderAttendance()">
+
+<select id="problemFilter" onchange="currentEmployeeIndex=0;renderAttendance()">
+<option value="all">كل الموظفين</option>
+<option value="single">بصمة واحدة فقط</option>
+<option value="overtime">ساعات عمل زائدة</option>
+<option value="problems">جميع المشكلات</option>
+</select>
+
+<select id="branchFilter" onchange="renderAttendance()">
+<option value="all">جميع الفروع</option>
+</select>
+</div>
+
+<div class="navigation">
+<button class="secondary" onclick="moveEmployee(-1)">السابق ◀</button>
+<span id="employeePosition">الموظف 0 من 0</span>
+<button class="secondary" onclick="moveEmployee(1)">التالي ▶</button>
+<button class="orange" onclick="goFirst()">أول موظف</button>
+</div>
+
+<div class="info">
+🔴 الأحمر: سجل يحتوي على بصمة واحدة فقط.
+🔵 الأزرق: مدة بين الدخول والخروج تتجاوز الحد المحدد.
+البحث والتنقل يعملان بكود الموظف.
+</div>
+
+<div class="table-wrap">
+<table id="attendanceTable">
+<thead>
+<tr>
+<th>كود الموظف</th>
+<th>الاسم</th>
+<th>الفرع</th>
+<th>Device Name</th>
+<th>التاريخ</th>
+<th>الدخول</th>
+<th>الخروج</th>
+<th>عدد البصمات</th>
+<th>ساعات العمل</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</section>
+
+<section id="punches" class="tab">
+<h3>🕒 جميع البصمات المرفوعة ومراجعتها</h3>
+
+<div class="filters">
+<input type="search" id="searchPunches" placeholder="بحث بكود الموظف..." oninput="renderPunches()">
+
+<select id="punchProblemFilter" onchange="renderPunches()">
+<option value="all">كل البصمات</option>
+<option value="single">موظفون لديهم بصمة واحدة</option>
+<option value="overtime">موظفون لديهم ساعات زائدة</option>
+<option value="unreviewed">البصمات التي لم تتم مراجعتها</option>
+</select>
+
+<select id="punchEmployeeFilter" onchange="renderPunches()">
+<option value="all">كل الموظفين</option>
+</select>
+</div>
+
+<div class="info">
+يمكنك تعديل الوقت أو نوع البصمة (تلقائي / دخول / خروج)، وتحديد تاريخ احتساب كل بصمة بشكل مستقل:
+نفس التاريخ أو اليوم السابق أو اليوم اللاحق.
+التغييرات تنعكس مباشرة على تقرير الحضور.
+زر الاستبعاد لا يحذف البصمة الأصلية من سجل التصدير.
+</div>
+
+<div class="table-wrap">
+<table id="punchTable">
+<thead>
+<tr>
+<th>كود الموظف</th>
+<th>الاسم</th>
+<th>الفرع</th>
+<th>Device Name</th>
+<th>التاريخ الأصلي</th>
+<th>حالة الجهاز Punch State</th>
+<th>الوقت الحالي</th>
+<th>تعديل الوقت</th>
+<th>تصنيف البصمة</th>
+<th>تاريخ احتسابها</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</section>
+
+</div>
+
+<script>
+let rawPunches=[];
+let processedData=[];
+let employeeCodes=[];
+let currentEmployeeIndex=0;
+
+/* =========================
+   قراءة التاريخ والوقت
+========================= */
+
+function parseDate(value){
+    if(value instanceof Date && !isNaN(value)){
+        return new Date(value.getFullYear(),value.getMonth(),value.getDate());
     }
 
-    async function initBranchesOnLoad() {
-      updateBranchesCounter();
-      if (typeof window.loadBranchesFromGitHubExcel === "function") {
-        await window.loadBranchesFromGitHubExcel();
-        updateBranchesCounter();
-        if (lastMatrix) {
-          reprocessCurrentMatrix();
-        }
-      }
+    if(typeof value==="number"){
+        const d=XLSX.SSF.parse_date_code(value);
+        return d?new Date(d.y,d.m-1,d.d):null;
     }
 
-    document.addEventListener("DOMContentLoaded", initBranchesOnLoad);
+    if(value===undefined||value===null||value==="")return null;
 
-    document.getElementById("excelInput").addEventListener("change", function (e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      document.getElementById("fileNameText").textContent = file.name;
+    const s=String(value).trim();
+    let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
 
-      const reader = new FileReader();
-      reader.onload = function (evt) {
-        try {
-          const data = new Uint8Array(evt.target.result);
-          const wb = XLSX.read(data, { type: "array", cellDates: true });
-          let combinedMatrix = [];
+    if(m)return new Date(+m[3],+m[2]-1,+m[1]);
 
-          wb.SheetNames.forEach(function (sheetName, idx) {
-            const sheet = wb.Sheets[sheetName];
-            const sheetMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-            if (sheetMatrix && sheetMatrix.length > 0) {
-              if (idx === 0) {
-                combinedMatrix = combinedMatrix.concat(sheetMatrix);
-              } else {
-                combinedMatrix = combinedMatrix.concat(sheetMatrix.slice(1));
-              }
+    m=s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+
+    if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+
+    const d=new Date(s);
+    return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate());
+}
+
+function parseTime(value){
+    if(typeof value==="number"){
+        const mins=Math.round((value%1)*1440);
+        return `${String(Math.floor(mins/60)%24).padStart(2,"0")}:${String(mins%60).padStart(2,"0")}`;
+    }
+
+    if(value instanceof Date){
+        return `${String(value.getHours()).padStart(2,"0")}:${String(value.getMinutes()).padStart(2,"0")}`;
+    }
+
+    if(value===undefined||value===null||value==="")return null;
+
+    const m=String(value).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+    if(!m)return null;
+
+    let h=+m[1],mi=+m[2],ap=(m[3]||"").toUpperCase();
+
+    if(mi>59||h>23)return null;
+
+    if(ap==="PM"&&h<12)h+=12;
+    if(ap==="AM"&&h===12)h=0;
+
+    return `${String(h).padStart(2,"0")}:${String(mi).padStart(2,"0")}`;
+}
+
+function dateKey(d){
+    return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+}
+
+function dateFromKey(s){
+    const p=s.split("/");
+    return new Date(+p[2],+p[1]-1,+p[0]);
+}
+
+function addDays(d,n){
+    const x=new Date(d);
+    x.setDate(x.getDate()+n);
+    return x;
+}
+
+function timeToMinutes(t){
+    if(!t)return null;
+    const p=t.split(":");
+    return +p[0]*60 + +p[1];
+}
+
+function formatTime(t){
+    if(!t)return "";
+
+    let [h,m]=t.split(":").map(Number);
+    const ap=h>=12?"PM":"AM";
+    h=h%12||12;
+
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")} ${ap}`;
+}
+
+function escapeHTML(v){
+    return String(v??"").replace(/[&<>"']/g,c=>({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    }[c]));
+}
+
+function makeDateTime(date,time){
+    const d=new Date(date);
+    const p=time.split(":");
+    d.setHours(+p[0],+p[1],0,0);
+    return d;
+}
+
+/* =========================
+   تحميل ملف البصمات
+========================= */
+
+function analyze(){
+    const file=document.getElementById("excelFile").files[0];
+
+    if(!file){
+        alert("اختر ملف Excel أولاً.");
+        return;
+    }
+
+    if(typeof XLSX==="undefined"){
+        alert("تعذر تحميل مكتبة Excel. تحقق من اتصال الإنترنت.");
+        return;
+    }
+
+    const reader=new FileReader();
+
+    reader.onload=e=>{
+        try{
+            const wb=XLSX.read(e.target.result,{type:"array",cellDates:true});
+            const sheet=wb.Sheets[wb.SheetNames[0]];
+            const rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+
+            if(!rows.length){
+                alert("الشيت فارغ.");
+                return;
             }
-          });
 
-          lastMatrix = combinedMatrix;
-          reprocessCurrentMatrix();
-        } catch (err) {
-          alert("حدث خطأ أثناء قراءة ملف الإكسيل: " + err.message);
+            const headers=Object.keys(rows[0]);
+            const missing=["Employee ID","Date","Time"].filter(x=>!headers.includes(x));
+
+            if(missing.length){
+                alert("الأعمدة المطلوبة غير موجودة: "+missing.join(", "));
+                return;
+            }
+
+            const loaded=[];
+
+            rows.forEach((r,index)=>{
+                const emp=String(r["Employee ID"]??"").trim();
+                const date=parseDate(r["Date"]);
+                const time=parseTime(r["Time"]);
+
+                if(!emp||!date||!time)return;
+
+                loaded.push({
+                    id:index,
+                    empId:emp,
+                    name:String(r["First Name"]||"بدون اسم").trim(),
+                    branch:String(r["Area Name"]||"غير محدد").trim(),
+                    device:String(r["Device Name"]||"غير محدد").trim(),
+                    punchState:String(r["Punch State"]??r["State"]??"").trim(),
+
+                    originalDate:date,
+                    time:time,
+                    role:"auto",
+                    offset:0,
+                    editedTime:time,
+                    reviewed:false,
+                    excluded:false
+                });
+            });
+
+            if(!loaded.length){
+                alert("لم يتم العثور على بصمات صالحة. تأكد من تنسيق التاريخ والوقت.");
+                return;
+            }
+
+            rawPunches=loaded;
+            currentEmployeeIndex=0;
+
+            rebuild();
+            renderAll();
+
+            alert("تم تحميل "+rawPunches.length+" بصمة بنجاح.");
+
+        }catch(err){
+            console.error(err);
+            alert("خطأ أثناء قراءة الملف: "+err.message);
         }
-      };
-      reader.readAsArrayBuffer(file);
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+/* =========================
+   تحديد نوع البصمة
+========================= */
+
+function stateKind(value){
+    const s=String(value??"")
+        .trim()
+        .toLowerCase()
+        .replace(/[_-]/g," ")
+        .replace(/\s+/g," ");
+
+    if(
+        /^(in|check in|entry|enter|دخول|حضور|0)$/.test(s) ||
+        /\bcheck in\b/.test(s)
+    ){
+        return "in";
+    }
+
+    if(
+        /^(out|check out|exit|leave|خروج|انصراف|1)$/.test(s) ||
+        /\bcheck out\b/.test(s)
+    ){
+        return "out";
+    }
+
+    return "";
+}
+
+/* =========================
+   تاريخ احتساب البصمة
+========================= */
+
+function getAssignedDate(p){
+    if(p._assignedDate){
+        return new Date(p._assignedDate);
+    }
+
+    return addDays(new Date(p.originalDate),p.offset||0);
+}
+
+function getPunchDateTime(p){
+    return makeDateTime(p.originalDate,p.editedTime);
+}
+
+/* =========================
+   إعادة بناء الحضور
+========================= */
+
+function rebuild(){
+
+    const limit=Number(document.getElementById("overtimeLimit").value)||16;
+    const groups={};
+    const byEmployee={};
+
+    /*
+      تجميع بصمات كل موظف بشكل مستقل.
+      الترتيب يعتمد على التاريخ والوقت الفعليين.
+    */
+
+    rawPunches.forEach(p=>{
+        delete p._assignedDate;
+        delete p._effectiveKind;
+
+        if(p.excluded)return;
+
+        if(!byEmployee[p.empId]){
+            byEmployee[p.empId]=[];
+        }
+
+        byEmployee[p.empId].push(p);
     });
 
-    function reprocessCurrentMatrix() {
-      if (!lastMatrix) return;
-      const result = processAttendanceMatrix(lastMatrix);
-      if (result.error) {
-        alert(result.error);
-        return;
-      }
-      processedRows = result.rows || [];
-      document.getElementById("statRaw").textContent = result.stats.rawPunches;
-      document.getElementById("statDays").textContent = result.stats.totalDays;
-      document.getElementById("statMissing").textContent = result.stats.missingCount;
-      document.getElementById("exportBtn").disabled = processedRows.length === 0;
-      applyFiltersAndRender();
-    }
+    Object.values(byEmployee).forEach(list=>{
 
-    document.getElementById("searchCodeInput").addEventListener("input", applyFiltersAndRender);
-
-    function toggleMissingFilter() {
-      showMissingOnly = !showMissingOnly;
-      document.getElementById("missingFilterBtn").classList.toggle("active", showMissingOnly);
-      applyFiltersAndRender();
-    }
-
-    function applyFiltersAndRender() {
-      const codeQuery = document.getElementById("searchCodeInput").value.trim();
-      filteredRows = processedRows.filter(function (row) {
-        if (showMissingOnly && !row.isMissing) return false;
-        if (codeQuery !== "" && String(row.employeeId).trim() !== codeQuery) return false;
-        return true;
-      });
-      renderTable(filteredRows);
-    }
-
-    function renderTable(rows) {
-      const tbody = document.getElementById("tableBody");
-      if (!rows || rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">لا توجد بيانات مطابقة للعرض</td></tr>';
-        return;
-      }
-      const html = rows.map(function (r) {
-        return (
-          '<tr class="' + (r.isMissing ? "missing-row" : "") + '">' +
-          "<td>" + escapeHtml(r.employeeId) + "</td>" +
-          "<td>" + escapeHtml(r.firstName) + "</td>" +
-          "<td>" + escapeHtml(r.date) + "</td>" +
-          "<td>" + escapeHtml(r.areaName) + "</td>" +
-          "<td>" + escapeHtml(r.deviceName) + "</td>" +
-          "<td>" + escapeHtml(r.entry) + "</td>" +
-          "<td>" + escapeHtml(r.exit) + "</td>" +
-          "</tr>"
+        list.sort((a,b)=>
+            getPunchDateTime(a)-getPunchDateTime(b) ||
+            a.id-b.id
         );
-      }).join("");
-      tbody.innerHTML = html;
-    }
 
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
+        const openEntries=[];
 
-    function exportToExcel() {
-      const dataToExport = filteredRows.length > 0 ? filteredRows : processedRows;
-      if (!dataToExport.length) return;
+        list.forEach(p=>{
 
-      const exportRows = dataToExport.map(function (r) {
+            const actualDateTime=getPunchDateTime(p);
+
+            /*
+              التعديل اليدوي له الأولوية.
+              في الوضع التلقائي نستخدم Punch State.
+            */
+
+            const kind=
+                p.role==="in"?"in":
+                p.role==="out"?"out":
+                stateKind(p.punchState);
+
+            p._effectiveKind=kind;
+
+            /*
+              الدخول:
+              تاريخ الاحتساب = التاريخ الأصلي + التعديل المختار.
+            */
+
+            if(kind==="in"){
+
+                const assignedDate=addDays(
+                    new Date(p.originalDate),
+                    p.offset||0
+                );
+
+                p._assignedDate=assignedDate;
+
+                openEntries.push({
+                    punchTime:actualDateTime,
+                    assignedDate:assignedDate,
+                    id:p.id
+                });
+            }
+
+            /*
+              الخروج:
+              إذا كان التعديل على التاريخ يدوياً، نستخدم التاريخ المختار.
+              إذا كان الاختيار نفس التاريخ، نبحث عن آخر دخول سابق مفتوح
+              لربط خروج الشفت الليلي بتاريخ الدخول.
+            */
+
+            else if(kind==="out"){
+
+                let matchIndex=-1;
+
+                for(let i=openEntries.length-1;i>=0;i--){
+                    if(openEntries[i].punchTime<actualDateTime){
+                        matchIndex=i;
+                        break;
+                    }
+                }
+
+                let matchedEntry=null;
+
+                if(matchIndex>=0){
+                    matchedEntry=openEntries.splice(matchIndex,1)[0];
+                }
+
+                if((p.offset||0)!==0){
+
+                    p._assignedDate=addDays(
+                        new Date(p.originalDate),
+                        p.offset
+                    );
+
+                }else if(matchedEntry){
+
+                    /*
+                      خروج اليوم التالي يُحتسب على يوم الدخول السابق.
+                      لا يتم تغيير نوع البصمة من خروج إلى دخول.
+                    */
+
+                    p._assignedDate=new Date(matchedEntry.assignedDate);
+
+                }else{
+
+                    p._assignedDate=new Date(p.originalDate);
+                }
+            }
+
+            else{
+
+                p._assignedDate=addDays(
+                    new Date(p.originalDate),
+                    p.offset||0
+                );
+            }
+        });
+    });
+
+    /*
+      إنشاء مجموعات الحضور حسب الموظف وتاريخ الاحتساب.
+      كل البصمات تظل محفوظة في rawPunches.
+    */
+
+    rawPunches.forEach(p=>{
+
+        if(p.excluded)return;
+
+        const assignedDate=p._assignedDate || getAssignedDate(p);
+        const date=dateKey(assignedDate);
+        const groupKey=[p.empId,date].join("|");
+
+        if(!groups[groupKey]){
+            groups[groupKey]={
+                empId:p.empId,
+                name:p.name,
+                branch:p.branch,
+                device:p.device,
+                date:date,
+                punches:[]
+            };
+        }
+
+        groups[groupKey].punches.push({
+            ...p,
+            _assignedDate:new Date(assignedDate),
+            _punchDateTime:getPunchDateTime(p),
+            _effectiveKind:p._effectiveKind||""
+        });
+    });
+
+    /*
+      استخراج أول دخول وآخر خروج.
+      لا يتم قلب نوع البصمة حسب ترتيب الوقت.
+    */
+
+    processedData=Object.values(groups).map(g=>{
+
+        const sorted=[...g.punches].sort(
+            (a,b)=>a._punchDateTime-b._punchDateTime
+        );
+
+        const entries=sorted.filter(
+            p=>p._effectiveKind==="in"
+        );
+
+        const exits=sorted.filter(
+            p=>p._effectiveKind==="out"
+        );
+
+        const inDate=entries.length
+            ?entries[0]._punchDateTime
+            :null;
+
+        const outDate=exits.length
+            ?exits[exits.length-1]._punchDateTime
+            :null;
+
+        let hours=null;
+
+        if(inDate && outDate && outDate>inDate){
+            hours=(outDate-inDate)/3600000;
+        }
+
+        const count=sorted.length;
+
+        const problem=
+            count===1?"single":
+            (hours!==null&&hours>limit?"overtime":"normal");
+
         return {
-          "Employee ID": r.employeeId,
-          "First Name": r.firstName,
-          "Date": r.date,
-          "Area Name": r.areaName,
-          "Device Name": r.deviceName,
-          "Entry": r.entry,
-          "Exit": r.exit
-        };
-      });
+            ...g,
+            inDate,
+            outDate,
 
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Attendance");
-      XLSX.writeFile(wb, "Processed_Attendance.xlsx");
+            inTime:inDate
+                ?formatTime(
+                    `${String(inDate.getHours()).padStart(2,"0")}:${String(inDate.getMinutes()).padStart(2,"0")}`
+                )
+                :"",
+
+            outTime:outDate
+                ?formatTime(
+                    `${String(outDate.getHours()).padStart(2,"0")}:${String(outDate.getMinutes()).padStart(2,"0")}`
+                )
+                :"",
+
+            hours,
+            count,
+            problem
+        };
+    });
+
+    processedData.sort((a,b)=>
+        dateFromKey(a.date)-dateFromKey(b.date) ||
+        a.branch.localeCompare(b.branch) ||
+        a.device.localeCompare(b.device) ||
+        a.empId.localeCompare(b.empId,undefined,{numeric:true})
+    );
+
+    employeeCodes=[
+        ...new Set(processedData.map(x=>x.empId))
+    ].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+
+    updateStats();
+    updateFilters();
+}
+
+/* =========================
+   الإحصائيات
+========================= */
+
+function updateStats(){
+
+    document.getElementById("totalPunches").textContent=rawPunches.length;
+
+    document.getElementById("totalEmployees").textContent=
+        new Set(rawPunches.map(x=>x.empId)).size;
+
+    document.getElementById("singleCount").textContent=
+        processedData.filter(x=>x.problem==="single").length;
+
+    document.getElementById("overCount").textContent=
+        processedData.filter(x=>x.problem==="overtime").length;
+
+    document.getElementById("totalRecords").textContent=
+        processedData.length;
+}
+
+/* =========================
+   تحديث الفلاتر
+========================= */
+
+function updateFilters(){
+
+    const branches=[
+        ...new Set(rawPunches.map(x=>x.branch))
+    ].sort();
+
+    const b=document.getElementById("branchFilter");
+    const oldB=b.value;
+
+    b.innerHTML=
+        '<option value="all">جميع الفروع</option>'+
+        branches.map(x=>
+            `<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`
+        ).join("");
+
+    b.value=branches.includes(oldB)?oldB:"all";
+
+    const e=document.getElementById("punchEmployeeFilter");
+    const oldE=e.value;
+
+    e.innerHTML=
+        '<option value="all">كل الموظفين</option>'+
+        employeeCodes.map(x=>
+            `<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`
+        ).join("");
+
+    e.value=employeeCodes.includes(oldE)?oldE:"all";
+}
+
+/* =========================
+   جدول الحضور
+========================= */
+
+function getAttendanceRows(){
+
+    const s=document.getElementById("searchAttendance").value.trim().toLowerCase();
+    const f=document.getElementById("problemFilter").value;
+    const b=document.getElementById("branchFilter").value;
+
+    return processedData.filter(r=>
+        (!s||r.empId.toLowerCase().includes(s)) &&
+        (b==="all"||r.branch===b) &&
+        (
+            f==="all" ||
+            (f==="single"&&r.problem==="single") ||
+            (f==="overtime"&&r.problem==="overtime") ||
+            (f==="problems"&&r.problem!=="normal")
+        )
+    );
+}
+
+function renderAttendance(){
+
+    const rows=getAttendanceRows();
+    const tbody=document.querySelector("#attendanceTable tbody");
+
+    tbody.innerHTML="";
+
+    rows.forEach(r=>{
+
+        const tr=document.createElement("tr");
+
+        tr.className=
+            r.problem==="single"?"single":
+            r.problem==="overtime"?"overtime":
+            "";
+
+        const status=
+            r.problem==="single"
+                ?'<span class="status red">بصمة واحدة</span>':
+            r.problem==="overtime"
+                ?'<span class="status blue">ساعات زائدة</span>':
+            '<span class="status green">طبيعي</span>';
+
+        tr.innerHTML=`
+            <td>${escapeHTML(r.empId)}</td>
+            <td>${escapeHTML(r.name)}</td>
+            <td>${escapeHTML(r.branch)}</td>
+            <td>${escapeHTML(r.device)}</td>
+            <td>${r.date}</td>
+            <td>${r.inTime}</td>
+            <td>${r.outTime}</td>
+            <td>${r.count}</td>
+            <td>${r.hours===null?"-":r.hours.toFixed(2)+" ساعة"}</td>
+            <td>${status}</td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+
+    updateEmployeePosition(rows);
+}
+
+function updateEmployeePosition(rows){
+
+    const codes=[...new Set(rows.map(x=>x.empId))];
+
+    if(currentEmployeeIndex>=codes.length){
+        currentEmployeeIndex=0;
     }
-  </script>
+
+    document.getElementById("employeePosition").textContent=
+        codes.length
+            ?`الموظف ${currentEmployeeIndex+1} من ${codes.length} — الكود: ${codes[currentEmployeeIndex]}`
+            :"لا توجد نتائج";
+}
+
+function moveEmployee(direction){
+
+    const rows=getAttendanceRows();
+    const codes=[...new Set(rows.map(x=>x.empId))];
+
+    if(!codes.length)return;
+
+    currentEmployeeIndex=
+        (currentEmployeeIndex+direction+codes.length)%codes.length;
+
+    document.getElementById("searchAttendance").value=
+        codes[currentEmployeeIndex];
+
+    renderAttendance();
+}
+
+function goFirst(){
+
+    currentEmployeeIndex=0;
+
+    const rows=getAttendanceRows();
+    const codes=[...new Set(rows.map(x=>x.empId))];
+
+    if(codes.length){
+        document.getElementById("searchAttendance").value=codes[0];
+    }
+
+    renderAttendance();
+}
+
+/* =========================
+   مراجعة جميع البصمات
+========================= */
+
+function employeeProblem(empId){
+
+    const rows=processedData.filter(x=>x.empId===empId);
+
+    if(rows.some(x=>x.problem==="single"))return "single";
+    if(rows.some(x=>x.problem==="overtime"))return "overtime";
+
+    return "normal";
+}
+
+function renderPunches(){
+
+    const s=document.getElementById("searchPunches").value.trim().toLowerCase();
+    const f=document.getElementById("punchProblemFilter").value;
+    const emp=document.getElementById("punchEmployeeFilter").value;
+
+    const tbody=document.querySelector("#punchTable tbody");
+
+    tbody.innerHTML="";
+
+    /*
+      عرض كل البصمات، بما فيها المستبعدة.
+      الترتيب حسب التاريخ الأصلي والوقت.
+    */
+
+    [...rawPunches].sort((a,b)=>
+        getPunchDateTime(a)-getPunchDateTime(b) ||
+        a.empId.localeCompare(b.empId,undefined,{numeric:true})
+    ).forEach(p=>{
+
+        if(s&&!p.empId.toLowerCase().includes(s))return;
+        if(emp!=="all"&&p.empId!==emp)return;
+
+        const status=employeeProblem(p.empId);
+
+        if(f==="single"&&status!=="single")return;
+        if(f==="overtime"&&status!=="overtime")return;
+        if(f==="unreviewed"&&p.reviewed)return;
+
+        const tr=document.createElement("tr");
+
+        tr.className=
+            p.excluded?"excluded":
+            status==="single"?"single":
+            status==="overtime"?"overtime":
+            "";
+
+        const assignedDate=getAssignedDate(p);
+
+        tr.innerHTML=`
+            <td>${escapeHTML(p.empId)}</td>
+            <td>${escapeHTML(p.name)}</td>
+            <td>${escapeHTML(p.branch)}</td>
+            <td>${escapeHTML(p.device)}</td>
+            <td>${dateKey(p.originalDate)}</td>
+            <td>${escapeHTML(p.punchState||"غير محدد")}</td>
+            <td>${formatTime(p.editedTime)}</td>
+
+            <td>
+                <input type="time"
+                    value="${p.editedTime}"
+                    onchange="editPunchTime(${p.id},this.value)">
+            </td>
+
+            <td>
+                <select onchange="editPunchRole(${p.id},this.value)">
+                    <option value="auto" ${p.role==="auto"?"selected":""}>تلقائي</option>
+                    <option value="in" ${p.role==="in"?"selected":""}>دخول</option>
+                    <option value="out" ${p.role==="out"?"selected":""}>خروج</option>
+                </select>
+            </td>
+
+            <td>
+                <select onchange="editPunchDate(${p.id},this.value)">
+                    <option value="-1" ${p.offset===-1?"selected":""}>${dateKey(addDays(p.originalDate,-1))}</option>
+                    <option value="0" ${p.offset===0?"selected":""}>${dateKey(p.originalDate)}</option>
+                    <option value="1" ${p.offset===1?"selected":""}>${dateKey(addDays(p.originalDate,1))}</option>
+                </select>
+            </td>
+
+            <td>
+                <button class="${p.excluded?"green":"orange"}"
+                    onclick="toggleExclude(${p.id})">
+                    ${p.excluded?"استعادة":"استبعاد"}
+                </button>
+
+                ${p.reviewed?'<span class="status green">تمت المراجعة</span>':""}
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+}
+
+/* =========================
+   تعديل البصمات
+========================= */
+
+function findPunch(id){
+    return rawPunches.find(p=>p.id===id);
+}
+
+function editPunchRole(id,value){
+
+    const p=findPunch(id);
+    if(!p)return;
+
+    p.role=value;
+    p.reviewed=true;
+
+    rebuild();
+    renderAll();
+}
+
+function editPunchDate(id,value){
+
+    const p=findPunch(id);
+    if(!p)return;
+
+    p.offset=Number(value);
+    p.reviewed=true;
+
+    rebuild();
+    renderAll();
+}
+
+function editPunchTime(id,value){
+
+    const p=findPunch(id);
+    if(!p||!value)return;
+
+    p.editedTime=value;
+    p.reviewed=true;
+
+    rebuild();
+    renderAll();
+}
+
+function toggleExclude(id){
+
+    const p=findPunch(id);
+    if(!p)return;
+
+    p.excluded=!p.excluded;
+    p.reviewed=true;
+
+    rebuild();
+    renderAll();
+}
+
+function renderAll(){
+    renderAttendance();
+    renderPunches();
+}
+
+/* =========================
+   التنقل بين الصفحات
+========================= */
+
+function showTab(id,button){
+
+    document.querySelectorAll(".tab").forEach(x=>
+        x.classList.remove("active")
+    );
+
+    document.querySelectorAll(".tabs button").forEach(x=>
+        x.classList.remove("active")
+    );
+
+    document.getElementById(id).classList.add("active");
+    button.classList.add("active");
+}
+
+/* =========================
+   تصدير Excel
+========================= */
+
+function exportExcel(){
+
+    if(!processedData.length){
+        alert("لا توجد بيانات للتصدير.");
+        return;
+    }
+
+    const summary=processedData.map(r=>({
+
+        "Employee ID":r.empId,
+        "Employee Name":r.name,
+        "Branch":r.branch,
+        "Device Name":r.device,
+        "Date":r.date,
+        "Entry":r.inTime,
+        "Exit":r.outTime,
+        "Punch Count":r.count,
+
+        "Working Hours":
+            r.hours===null?"":Number(r.hours.toFixed(2)),
+
+        "Review Status":
+            r.problem==="single"?"Single Punch":
+            r.problem==="overtime"?"Excess Hours":
+            "Normal"
+    }));
+
+    /*
+      تصدير كل البصمات الأصلية دون حذف المستبعد.
+      تاريخ الاحتساب يعكس التعديلات الحالية.
+    */
+
+    const punches=rawPunches.map(p=>({
+
+        "Employee ID":p.empId,
+        "Employee Name":p.name,
+        "Branch":p.branch,
+        "Device Name":p.device,
+
+        "Original Date":dateKey(p.originalDate),
+        "Punch State":p.punchState,
+        "Original Time":formatTime(p.time),
+        "Adjusted Time":formatTime(p.editedTime),
+
+        "Punch Type":
+            p.role==="auto"?"Automatic":
+            p.role==="in"?"Entry":
+            "Exit",
+
+        "Effective Type":
+            p._effectiveKind==="in"?"Entry":
+            p._effectiveKind==="out"?"Exit":
+            "Unspecified",
+
+        "Calculated Date":dateKey(getAssignedDate(p)),
+
+        "Date Adjustment":
+            p.offset===-1?"Previous Day":
+            p.offset===1?"Next Day":
+            "Same Day",
+
+        "Excluded":p.excluded?"Yes":"No",
+        "Reviewed":p.reviewed?"Yes":"No"
+    }));
+
+    const wb=XLSX.utils.book_new();
+
+    const ws1=XLSX.utils.json_to_sheet(summary);
+    const ws2=XLSX.utils.json_to_sheet(punches);
+
+    ws1["!cols"]=[
+        {wch:14},{wch:28},{wch:25},{wch:25},
+        {wch:15},{wch:15},{wch:15},{wch:12},
+        {wch:16},{wch:20}
+    ];
+
+    ws2["!cols"]=[
+        {wch:14},{wch:28},{wch:25},{wch:25},
+        {wch:15},{wch:15},{wch:15},{wch:15},
+        {wch:15},{wch:15},{wch:18},{wch:15},
+        {wch:12},{wch:12}
+    ];
+
+    XLSX.utils.book_append_sheet(wb,ws1,"Attendance Review");
+    XLSX.utils.book_append_sheet(wb,ws2,"All Punches");
+
+    XLSX.writeFile(wb,"Attendance_After_Review.xlsx");
+}
+
+/* =========================
+   تحديث الإعدادات
+========================= */
+
+document.getElementById("overtimeLimit").addEventListener("change",()=>{
+    if(rawPunches.length){
+        rebuild();
+        renderAll();
+    }
+});
+
+document.getElementById("shiftStart").addEventListener("change",()=>{
+    if(rawPunches.length){
+        rebuild();
+        renderAll();
+    }
+});
+
+</script>
 </body>
 </html>
